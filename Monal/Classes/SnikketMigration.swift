@@ -10,6 +10,24 @@
 public class SnikketMigration: NSObject {
 
     @objc
+    static func getAccounts() -> [String] {
+        let query = [ String(kSecClass) : kSecClassGenericPassword, String(kSecMatchLimit) : kSecMatchLimitAll, String(kSecReturnAttributes) : kCFBooleanTrue as Any, String(kSecAttrService) : "xmpp" ] as [String : Any];
+        var result: CFTypeRef?;
+
+        guard SecItemCopyMatching(query as CFDictionary, &result) == noErr else {
+            return [];
+        }
+
+        guard let results = result as? [[String: NSObject]] else {
+            return [];
+        }
+
+        return results.map { item -> String in
+            return item[kSecAttrAccount as String] as! String
+        }
+    }
+
+    @objc
     static func getAccountPassword(for account: String) -> String? {
         let query = getAccountQuery(account, withData: kSecReturnData);
 

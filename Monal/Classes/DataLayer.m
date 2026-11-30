@@ -109,24 +109,11 @@ static NSDateFormatter* dbFormatter;
 
     [snikketDB voidReadTransaction:^{
         [monalDB voidWriteTransaction:^{
-            //create all accounts mentioned in any table
+            //create accounts from snikket keychain
             NSMutableDictionary* accounts = [NSMutableDictionary new];
-            for(NSString* jid in [snikketDB executeScalarReader:@"SELECT DISTINCT account FROM chat_history ORDER BY timestamp ASC;"])
+            for(NSString* jid in [SnikketMigration getAccounts])
             {
-                if(accounts[jid] != nil)
-                    continue;
-                NSNumber* newAccountID = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
-                accounts[jid] = newAccountID;
-            }
-            for(NSString* jid in [snikketDB executeScalarReader:@"SELECT DISTINCT account FROM chats ORDER BY timestamp ASC;"])
-            {
-                if(accounts[jid] != nil)
-                    continue;
                 accounts[jid] = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
-            }
-
-            for(NSString* jid in accounts)
-            {
                 NSNumber* accountID = accounts[jid];
                 NSString* password = [SnikketMigration getAccountPasswordFor:jid];
                 [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountID];

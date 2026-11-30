@@ -27,7 +27,7 @@ public class SnikketMigration: NSObject {
     }
 
     @objc
-    static func getAccountQuery(_ name:String, withData:CFString = kSecReturnAttributes) -> [String: Any] {
+    private static func getAccountQuery(_ name:String, withData:CFString = kSecReturnAttributes) -> [String: Any] {
         return [ String(kSecClass) : kSecClassGenericPassword, String(kSecMatchLimit) : kSecMatchLimitOne, String(withData) : kCFBooleanTrue!, String(kSecAttrService) : "xmpp" as NSObject, String(kSecAttrAccount) : name as NSObject ];
     }
 

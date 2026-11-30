@@ -43,7 +43,11 @@ static const DDLogLevel ddLogLevel = LOG_LEVEL_STDOUT;
     #define kBackgroundURLSessionIdentifier @"im.monal.backgroundHttpFetch"
 #endif
 
-#define kMonalAppName @"Monal"
+#ifdef SNIKKET_MIGRATION
+    #define kMonalAppName @"Snikket"
+#else
+    #define kMonalAppName @"Monal"
+#endif
 
 #if TARGET_OS_MACCATALYST
     #define kMonalOperatingSystem @"macOS"

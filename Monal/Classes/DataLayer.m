@@ -87,7 +87,7 @@ static NSDateFormatter* dbFormatter;
             @throw [NSException exceptionWithName:@"NSError" reason:[NSString stringWithFormat:@"%@", error] userInfo:@{@"error": error}];
 
 #ifdef SNIKKET_MIGRATION
-        NSString* snikketPath = [[HelperTools mainDbURL] path];
+        NSString* snikketPath = [[SnikketMigration mainDbURL] path];
         if([fileManager fileExistsAtPath:snikketPath])
             [self migrateSnikket];
 #endif
@@ -98,7 +98,7 @@ static NSDateFormatter* dbFormatter;
 #ifdef SNIKKET_MIGRATION
 +(void) migrateSnikket
 {
-    NSString* snikketPath = [[HelperTools mainDbURL] path];
+    NSString* snikketPath = [[SnikketMigration mainDbURL] path];
     DDLogDebug(@"Snikket DB path: %@", snikketPath);
     MLSQLite* snikketDB = [MLSQLite sharedInstanceForFile:snikketPath];
     MLSQLite* monalDB = [MLSQLite sharedInstanceForFile:[[HelperTools getContainerURLForPathComponents:@[@"sworim.sqlite"]] path]];
@@ -128,7 +128,7 @@ static NSDateFormatter* dbFormatter;
             for(NSString* jid in accounts)
             {
                 NSNumber* accountID = accounts[jid];
-                NSString* password = [HelperTools getAccountPasswordFor:jid];
+                NSString* password = [SnikketMigration getAccountPasswordFor:jid];
                 [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountID];
             }
 

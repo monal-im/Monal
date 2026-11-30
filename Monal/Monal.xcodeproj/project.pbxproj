@@ -100,6 +100,7 @@
 		34C9CAA430293B5E00A87694 /* HelperToolsTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C9CAA330293B5E00A87694 /* HelperToolsTest.swift */; };
 		34E26BC2304C399F00287300 /* Recording in Frameworks */ = {isa = PBXBuildFile; productRef = 34E26BC1304C399F00287300 /* Recording */; };
 		34E58B4B2C68E7BC009A1634 /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34E58B4A2C68E7BC009A1634 /* ContactsView.swift */; };
+		34EA244530BDD28000F074C5 /* SnikketMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34EA244430BDD28000F074C5 /* SnikketMigration.swift */; };
 		34F978CF303B90CB002029CF /* CSQLite+MonalTraits in Frameworks */ = {isa = PBXBuildFile; productRef = 34F978CE303B90CB002029CF /* CSQLite+MonalTraits */; };
 		38720923251EDE07001837EB /* MLXEPSlashMeHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = 38720921251EDE07001837EB /* MLXEPSlashMeHandler.m */; };
 		3D06A515281FFCC000DDAE90 /* NotificationDebugging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D06A514281FFCC000DDAE90 /* NotificationDebugging.swift */; };
@@ -535,6 +536,7 @@
 		34BC08112C5E9BE30099FB85 /* ContentUnavailableShimView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentUnavailableShimView.swift; sourceTree = "<group>"; };
 		34C9CAA330293B5E00A87694 /* HelperToolsTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperToolsTest.swift; sourceTree = "<group>"; };
 		34E58B4A2C68E7BC009A1634 /* ContactsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ContactsView.swift; sourceTree = "<group>"; };
+		34EA244430BDD28000F074C5 /* SnikketMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnikketMigration.swift; sourceTree = "<group>"; };
 		3872091F251EDE07001837EB /* MLXEPSlashMeHandler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MLXEPSlashMeHandler.h; sourceTree = "<group>"; };
 		38720921251EDE07001837EB /* MLXEPSlashMeHandler.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MLXEPSlashMeHandler.m; sourceTree = "<group>"; };
 		39B989B9775C0725A810D271 /* Pods-MonalUITests.adhoc.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MonalUITests.adhoc.xcconfig"; path = "Target Support Files/Pods-MonalUITests/Pods-MonalUITests.adhoc.xcconfig"; sourceTree = "<group>"; };
@@ -1325,6 +1327,7 @@
 				341F44652CAF427500AA6C7D /* MLPromise.m */,
 				341F44642CAF427500AA6C7D /* MLPromise.h */,
 				84FC37542897521400634E3E /* snprintf.m */,
+				34EA244430BDD28000F074C5 /* SnikketMigration.swift */,
 			);
 			name = tools;
 			sourceTree = "<group>";
@@ -2393,6 +2396,7 @@
 				541E4CC7254D370200FD7B28 /* MLPubSubProcessor.m in Sources */,
 				26CC57C723A0892100ABB92A /* MLContact.m in Sources */,
 				540F625F24BA951E0008A6D8 /* HelperTools.m in Sources */,
+				34EA244530BDD28000F074C5 /* SnikketMigration.swift in Sources */,
 				38720923251EDE07001837EB /* MLXEPSlashMeHandler.m in Sources */,
 				844921EA2C29F9A000B99A9C /* MLDelayableTimer.m in Sources */,
 				544656BB2534910D006B2953 /* XMPPDataForm.m in Sources */,

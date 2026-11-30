@@ -26,7 +26,13 @@ struct HelperToolsTest {
     @Test
     func `encodeRandomResource includes app name and platform`() {
         let resource = HelperTools.encodeRandomResource()
+
+        #if SNIKKET_MIGRATION
+        #expect(resource.contains("Snikket"))
+        #else
         #expect(resource.contains("Monal"))
+        #endif
+
         #if targetEnvironment(macCatalyst)
         #expect(resource.contains("macOS"))
         #else

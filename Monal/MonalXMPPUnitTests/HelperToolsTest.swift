@@ -23,4 +23,15 @@ struct HelperToolsTest {
         #expect(HelperTools.parseDateTime(dateString) == expected)
     }
 
+    @Test
+    func `encodeRandomResource includes app name and platform`() {
+        let resource = HelperTools.encodeRandomResource()
+        #expect(resource.contains("Monal"))
+        #if targetEnvironment(macCatalyst)
+        #expect(resource.contains("macOS"))
+        #else
+        #expect(resource.contains("iOS"))
+        #endif
+    }
+
 }

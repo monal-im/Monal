@@ -2966,12 +2966,7 @@ static void notification_center_logging(CFNotificationCenterRef center, void* ob
 +(NSString*) encodeRandomResource
 {
     u_int32_t i=arc4random();
-#if TARGET_OS_MACCATALYST
-    NSString* resource = [NSString stringWithFormat:@"Monal-macOS.%@", [self hexadecimalString:[NSData dataWithBytes: &i length: sizeof(i)]]];
-#else
-    NSString* resource = [NSString stringWithFormat:@"Monal-iOS.%@", [self hexadecimalString:[NSData dataWithBytes: &i length: sizeof(i)]]];
-#endif
-    return resource;
+    return [NSString stringWithFormat:@"%@.%@", kMonalTag, [self hexadecimalString:[NSData dataWithBytes: &i length: sizeof(i)]]];
 }
 
 +(NSString*) appBuildVersionInfoFor:(MLVersionType) type

@@ -181,22 +181,28 @@ final class WebRTCClient: NSObject {
             return
         }
         
+        let supportedPixelFormats: Set<NSNumber> = RTCCVPixelBuffer.supportedPixelFormats()
+        
         guard
-            let frontCamera = (RTCCameraVideoCapturer.captureDevices().first { $0.position == position }),
-        
-            // choose highest res
-            let format = (RTCCameraVideoCapturer.supportedFormats(for: frontCamera).sorted { (f1, f2) -> Bool in
-                let width1 = CMVideoFormatDescriptionGetDimensions(f1.formatDescription).width
-                let width2 = CMVideoFormatDescriptionGetDimensions(f2.formatDescription).width
-                return width1 < width2
-            }).last,
-        
-            // choose highest fps
-            let fps = (format.videoSupportedFrameRateRanges.sorted { return $0.maxFrameRate < $1.maxFrameRate }.last) else {
+        let camera = (RTCCameraVideoCapturer.captureDevices().first { $0.position == position }),
+
+        // only use formats supported by libwebrtc and also make sure we have at least 24fps
+        // choose highest res
+        let format = (RTCCameraVideoCapturer.supportedFormats(for: camera).filter { f in
+                let subType = CMFormatDescriptionGetMediaSubType(f.formatDescription)
+                return supportedPixelFormats.contains(NSNumber(value: subType)) && f.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 24 }
+            }.max { f1, f2 in
+                let d1 = CMVideoFormatDescriptionGetDimensions(f1.formatDescription)
+                let d2 = CMVideoFormatDescriptionGetDimensions(f2.formatDescription)
+                return Int(d1.width) * Int(d1.height) < Int(d2.width) * Int(d2.height)
+            }),
+
+        // choose highest fps for this format
+        let fps = (format.videoSupportedFrameRateRanges.sorted { return $0.maxFrameRate < $1.maxFrameRate }.last) else {
             return
         }
 
-        capturer.startCapture(with: frontCamera,
+        capturer.startCapture(with: camera,
                               format: format,
                               fps: Int(fps.maxFrameRate))
         

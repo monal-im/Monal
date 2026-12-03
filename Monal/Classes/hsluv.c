@@ -1,3 +1,8 @@
+//SPDX-FileCopyrightText: 2015 Alexei Boronine
+//SPDX-FileCopyrightText: 2015 Roger Tallada
+//SPDX-FileCopyrightText: 2017 Martin Mitas <mity@morous.org>
+//SPDX-License-Identifier: MIT
+
 /*
  * HSLuv-C: Human-friendly HSL
  * <https://github.com/hsluv/hsluv-c>

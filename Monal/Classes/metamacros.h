@@ -1,3 +1,6 @@
+//SPDX-FileCopyrightText: 2012 Justin Spahr-Summers <Justin.SpahrSummers@gmail.com>
+//SPDX-License-Identifier: MIT
+
 /**
  * Macros for metaprogramming
  * ExtendedC

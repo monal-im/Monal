@@ -1,3 +1,6 @@
+//SPDX-FileCopyrightText: 2018 Stasel <stasel@gmail.com>
+//SPDX-License-Identifier: BSD-3-Clause
+
 //
 //  WebRTCClient.swift
 //  WebRTC

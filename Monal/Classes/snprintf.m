@@ -1,3 +1,8 @@
+//SPDX-FileCopyrightText: 1995 Patrick Powell <papowell@astart.com>
+//SPDX-FileCopyrightText: 2008 Holger Weiss <holger@zedat.fu-berlin.de>
+//SPDX-FileCopyrightText: 2022 Thilo Molitor <info@monal-im.org>
+//SPDX-License-Identifier: snprintf
+
 /*
  * Copyright (c) 1995 Patrick Powell.
  *

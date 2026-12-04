@@ -497,7 +497,7 @@ $$
         if(data)        //ignore unexpected/wrong data
             [self callHandlersForNode:node andJid:messageNode.fromUser withType:@"publish" andData:data];
     }
-    else
+    else if([[HelperTools defaultsDB] boolForKey:@"shouldRequestOmittedPubsubItems"])
     {
         DDLogDebug(@"Handling truncated publish");
         [self fetchNode:node from:messageNode.fromUser withItemsList:[items find:@"item@id"] andHandler:$newHandler(self, handleInternalFetch, $ID(node))];

@@ -25,6 +25,9 @@ class DebugDefaultDB: ObservableObject {
     @defaultsDB("debugDtmfSending")
     var debugDtmfSending: Bool
     
+    @defaultsDB("shouldRequestOmittedPubsubItems")
+    var shouldRequestOmittedPubsubItems: Bool
+
     @defaultsDB("debugNSNotifications")
     var debugNSNotifications: Bool
 }
@@ -185,6 +188,10 @@ struct ExtraSettingsView: View {
 
                     Toggle(isOn: $defaultDB.debugDtmfSending) {
                         Text("Automatically play DTMF tones in all calls")
+                    }
+
+                    Toggle(isOn: $defaultDB.shouldRequestOmittedPubsubItems) {
+                        Text("Automatically request omitted PubSub items")
                     }
 
                     Toggle(isOn: $defaultDB.debugNSNotifications) {

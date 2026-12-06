@@ -244,7 +244,7 @@ extern NSString* const kMessageTypeFiletransfer;
 -(NSNumber*) lastMessageHistoryIdForContact:(NSString*) buddy forAccount:(NSNumber*) accountID;
 -(NSMutableArray<MLMessage*>*) messagesForContact:(NSString*) buddy forAccount:(NSNumber*) accountID beforeMsgHistoryID:(NSNumber* _Nullable) msgHistoryID;
 -(NSMutableArray<MLMessage*>*) messagesForContact:(NSString*) buddy forAccount:(NSNumber*) accountID;
--(NSDictionary*) messageDataForHistoryID:(NSNumber*) historyID;
+-(NSDictionary* _Nullable) messageDataForHistoryID:(NSNumber*) historyID;
 
 
 -(MLMessage*) lastMessageForContact:(NSString*) contact forAccount:(NSNumber*) accountID;

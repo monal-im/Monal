@@ -1512,7 +1512,9 @@ static NSDateFormatter* dbFormatter;
             FROM message_history AS M INNER JOIN account AS A \
                 ON M.account_id=A.account_id \
             WHERE M.message_history_id=?;" andArguments:@[historyID]];
-        MLAssert(result.count == 1, @"Querying for one single history ID must always yield exactly one result!", (@{@"historyID": historyID}));
+        MLAssert(result.count <= 1, @"Querying for one single history ID must always yield at most one result!", (@{@"historyID": historyID}));
+        if(result.count == 0)
+            return (NSDictionary*)nil;
         NSMutableDictionary* message = [result[0] mutableCopy];
         if(message[@"thetime"])
             message[@"thetime"] = [dbFormatter dateFromString:message[@"thetime"]];

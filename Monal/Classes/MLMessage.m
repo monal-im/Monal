@@ -45,7 +45,7 @@ static NSMutableDictionary* _singletonCache;
         }
         
         MLMessage* message = [self new];
-        [MLMessage fillMessage:message fromDatabaseWithHistoryID:historyID];
+        [MLMessage fillMessage:message fromDatabaseWithHistoryID:historyID requiringUpdate:YES];
         @synchronized(_singletonCache) {
             _singletonCache[cacheKey] = [WeakContainer for:message];
         }
@@ -69,9 +69,13 @@ static NSMutableDictionary* _singletonCache;
     return result;
 }
 
-+(void) fillMessage:(MLMessage*) message fromDatabaseWithHistoryID:(NSNumber*) historyID
++(void) fillMessage:(MLMessage*) message fromDatabaseWithHistoryID:(NSNumber*) historyID requiringUpdate:(BOOL) mustUpdate
 {
     NSDictionary* dic = [[DataLayer sharedInstance] messageDataForHistoryID:historyID];
+
+    MLAssert(dic != nil || !mustUpdate, @"We required there to be an entry in the DB for this message, but none was found");
+    if(dic == nil)
+        return;
 
     message.accountID = [dic objectForKey:@"account_id"];
 
@@ -300,7 +304,7 @@ static NSMutableDictionary* _singletonCache;
 -(void) handleGlobalRefresh:(NSNotification*) notification
 {
     DDLogDebug(@"Handling global refresh for MLMessage: %@", self);
-    [MLMessage fillMessage:self fromDatabaseWithHistoryID:self.messageDBId];
+    [MLMessage fillMessage:self fromDatabaseWithHistoryID:self.messageDBId requiringUpdate:NO];
     self.reactions = [[DataLayer sharedInstance] getReactionsForHistoryId:self.messageDBId];
 }
 

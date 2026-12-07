@@ -324,7 +324,7 @@ static NSMutableDictionary* _typingNotifications;
         else
             ;   //continue processing for backscrolling history but don't call mucProcessor.processMessage to not process ancient status/memberlist updates
     }
-    else if([account.mucProcessor processMessage:messageNode])
+    else if([account.mucProcessor processMessage:messageNode withIsFromMucMam:[outerMessageNode check:@"{urn:xmpp:mam:2}result"] && [outerMessageNode.fromUser isEqualToString:messageNode.fromUser]])
     {
         DDLogVerbose(@"Muc processor said we have to stop message processing here...");
         return nil;     //the muc processor said we have stop processing
@@ -434,7 +434,14 @@ static NSMutableDictionary* _typingNotifications;
                 DDLogInfo(@"Ignoring encrypted mam history message without fallback body");
         }
         else
+        {
             decrypted = [account.omemo decryptMessage:messageNode withMucParticipantJid:participantJid];
+            if(decrypted == nil)
+            {
+                DDLogInfo(@"Ignoring OMEMO message indicated as 'throwaway' by MLOMEMO...");
+                return nil;
+            }
+        }
         
         DDLogVerbose(@"Decrypted: %@", decrypted);
     }
@@ -477,13 +484,15 @@ static NSMutableDictionary* _typingNotifications;
     {
         NSString* idToRetract = [messageNode findFirst:@"{urn:xmpp:message-retract:1}retract@id"];
         NSNumber* historyIdToRetract = nil;
-        if(possiblyUnknownContact.isGroup && [[account.mucProcessor getRoomFeaturesForMuc:possiblyUnknownContact.contactJid] containsObject:@"urn:xmpp:message-moderate:1"] && [messageNode findFirst:@"{urn:xmpp:message-retract:1}retract/{urn:xmpp:message-moderate:1}moderated"])
+        if(idToRetract!=nil && possiblyUnknownContact.isGroup && [[account.mucProcessor getRoomFeaturesForMuc:possiblyUnknownContact.contactJid] containsObject:@"urn:xmpp:message-moderate:1"] && [messageNode findFirst:@"{urn:xmpp:message-retract:1}retract/{urn:xmpp:message-moderate:1}moderated"])
         {
+            DDLogInfo(@"Moderated retraction of muc message having stanza id %@ in muc %@", idToRetract, messageNode.fromUser);
             historyIdToRetract = [[DataLayer sharedInstance] getRetractionHistoryIDForModeratedStanzaId:idToRetract from:messageNode.fromUser andAccount:account.accountNo];
         }
-        else
+        else if(idToRetract!=nil)
         {
             //this checks for everything spelled out in the business rules of XEP-0424
+            DDLogInfo(@"Message retraction of message having message id %@ for jid %@", idToRetract, messageNode.fromUser);
             historyIdToRetract = [[DataLayer sharedInstance] getRetractionHistoryIDForMessageId:idToRetract from:messageNode.fromUser participantJid:participantJid occupantId:occupantId andAccount:account.accountNo];
         }
         

@@ -251,7 +251,7 @@ static NSMutableDictionary* _typingNotifications;
         XMPPMessage* errorReply = [XMPPMessage new];
         [errorReply.attributes setObject:@"error" forKey:@"type"];
         [errorReply.attributes setObject:messageNode.from forKey:@"to"];                       //this has to be the full jid here
-        [errorReply.attributes setObject:messageNode.id forKey:@"id"];        //don't set origin id here
+        [errorReply.attributes setObject:messageNode.id forKey:@"id"];
         [errorReply addChildNode:[[MLXMLNode alloc] initWithElement:@"error" withAttributes:@{@"type": @"cancel"} andChildren:@[
             [[MLXMLNode alloc] initWithElement:@"feature-not-implemented" andNamespace:@"urn:ietf:params:xml:ns:xmpp-stanzas"],
             [[MLXMLNode alloc] initWithElement:@"text" andNamespace:@"urn:ietf:params:xml:ns:xmpp-stanzas" withAttributes:@{} andChildren:@[] andData:@"The receiver does not seem to support MUC-PMs"]
@@ -312,10 +312,8 @@ static NSMutableDictionary* _typingNotifications;
             stanzaid = [messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id<by=%@>@id", messageNode.fromUser];
     }
     
-    //all modern clients using origin-id should use the same id for origin-id AND message id 
-    NSString* messageId = [messageNode findFirst:@"{urn:xmpp:sid:0}origin-id@id"];
-    if(messageId == nil || !messageId.length)
-        messageId = messageNode.id;
+    //all modern clients should use a random non-colliding id (aka uuid etc.)
+    NSString* messageId = messageNode.id;
     if(messageId == nil || !messageId.length)
     {
         if([messageNode check:@"body#"])
@@ -583,11 +581,11 @@ static NSMutableDictionary* _typingNotifications;
                                     encrypted:NO
                         displayMarkerWanted:NO
                                 usingHistoryId:historyIdToUse
-                            checkForDuplicates:[messageNode check:@"{urn:xmpp:sid:0}origin-id"] || (stanzaid != nil)
+                            checkForDuplicates:YES
             ];
             
             if(historyIdToRetract == nil)
-                DDLogError(@"Tried to process retraction tombstone by adding empty message to history at id %@, but a duplicate message with stanzaid=%@ and messageId=%@ and originId=%@ was already there: that should never happen!", historyIdToUse, stanzaid, messageId, [messageNode findFirst:@"{urn:xmpp:sid:0}origin-id"]);
+                DDLogError(@"Tried to process retraction tombstone by adding empty message to history at id %@, but a duplicate message with stanzaid=%@ and messageId=%@ was already there: that should never happen!", historyIdToUse, stanzaid, messageId);
             else
             {
                 //...then retract this message (e.g. mark as retracted)
@@ -772,7 +770,7 @@ static NSMutableDictionary* _typingNotifications;
                                          encrypted:encrypted
                                displayMarkerWanted:[messageNode check:@"{urn:xmpp:chat-markers:0}markable"]
                                     usingHistoryId:historyIdToUse
-                                checkForDuplicates:[messageNode check:@"{urn:xmpp:sid:0}origin-id"] || (stanzaid != nil)
+                                checkForDuplicates:YES
                 ];
             }
             
@@ -871,7 +869,7 @@ static NSMutableDictionary* _typingNotifications;
     if(possiblyUpdatedStanzaId)
     {
         //just try to use the probably reflected message to update the stanzaid of our message in the db
-        //messageId is always a proper origin-id in this case, because inbound == NO and Monal uses origin-ids
+        //messageId is always a proper non-colliding random id in this case, because inbound == NO and Monal uses uuids
         NSNumber* historyId = [[DataLayer sharedInstance] hasMessageForStanzaId:stanzaid orMessageID:messageId withInboundDir:inbound occupantId:occupantId andJid:buddyName onAccount:account.accountID];
         if(historyId != nil)
         {

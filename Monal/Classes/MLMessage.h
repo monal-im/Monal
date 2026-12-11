@@ -106,7 +106,7 @@ The of the message in the DB , should be int
 @property (nonatomic, assign) BOOL hasBeenSent;
 
 /*
- Whether a message was recieved by the device on the other end
+ Whether a message was received by the device on the other end
  */
 @property (nonatomic, assign) BOOL hasBeenReceived;
 @property (nonatomic, assign) BOOL hasBeenDisplayed;

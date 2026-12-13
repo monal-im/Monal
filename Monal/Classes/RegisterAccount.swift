@@ -9,7 +9,6 @@
 import FrameUp
 
 struct RegisterAccount: View {
-    static private let xmppFaultyPattern = ".+\\..{2,}$"
     static private let credFaultyPattern = ".*@.*"
     static private let XMPPServer: [Dictionary<String, String>] = [
         ["XMPPServer": "Input", "TermsSite_default": ""],
@@ -82,12 +81,6 @@ struct RegisterAccount: View {
         return serverProvided
     }
 
-    private var xmppServerFaultyAlert: Bool {
-        alertPrompt.title = Text("XMPP server domain not valid!")
-        alertPrompt.message = Text("Please provide a valid XMPP server domain or select one.")
-        return xmppServerFaulty
-    }
-
     private var credentialsEnteredAlert: Bool {
         alertPrompt.title = Text("No Empty Values!")
         alertPrompt.message = Text("Please make sure you have entered a username, password.")
@@ -128,7 +121,7 @@ struct RegisterAccount: View {
 
     private var actualServer: String {
         let tmp = RegisterAccount.XMPPServer[$selectedServerIndex.wrappedValue]["XMPPServer"]
-        return (tmp != nil && tmp != "Input") ? tmp! : serverProvided && !xmppServerFaulty ? providedServer : "server"
+        return (tmp != nil && tmp != "Input") ? tmp! : serverProvided ? providedServer : "server"
     }
 
     private var serverSelected: Bool {
@@ -137,10 +130,6 @@ struct RegisterAccount: View {
 
     private var serverProvided: Bool {
         return providedServer != ""
-    }
-
-    private var xmppServerFaulty: Bool {
-        return providedServer.range(of: RegisterAccount.xmppFaultyPattern, options:.regularExpression) == nil
     }
 
     private var credentialsEntered: Bool {
@@ -160,7 +149,7 @@ struct RegisterAccount: View {
     }
 
     private var registerButtonDisabled: Bool {
-	return (!serverSelected && (!serverProvided || xmppServerFaulty)) || (!credentialsEntered || !passwordsMatch || credentialsFaulty || credentialsExist)
+	return (!serverSelected && !serverProvided) || (!credentialsEntered || !passwordsMatch || credentialsFaulty || credentialsExist)
     }
 
     private func createXMPPInstance() -> xmpp {
@@ -276,7 +265,7 @@ struct RegisterAccount: View {
     }
     
     private func submit() {
-        showAlert = (!serverSelectedAlert && (!serverProvidedAlert || xmppServerFaultyAlert)) || (!credentialsEnteredAlert || !passwordsMatchAlert || credentialsFaultyAlert || credentialsExistAlert)
+        showAlert = (!serverSelectedAlert && !serverProvidedAlert) || (!credentialsEnteredAlert || !passwordsMatchAlert || credentialsFaultyAlert || credentialsExistAlert)
 
         if(!showAlert) {
             self.errorObserverEnabled = true

@@ -7,7 +7,7 @@
 //
 
 struct WelcomeLogIn: View {
-    static private let credFaultyPattern = "^.+@.+\\..{2,}$"
+    static private let credFaultyPattern = "^.+@.+$"
     
     var advancedMode: Bool = false
     var delegate: SheetDismisserProtocol

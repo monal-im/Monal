@@ -1866,9 +1866,9 @@
     
     if(trustLevel == nil)
         return MLCallEncryptionStateClear;
-    else if([MLSignalStore acceptedTrustLevel:trustLevel.intValue withTofu:NO andOutgoing:(self.direction == MLCallDirectionOutgoing)])
+    else if([MLSignalStore acceptedTrustLevel:trustLevel.intValue withTofu:NO])
         return MLCallEncryptionStateTrusted;
-    else if([MLSignalStore acceptedTrustLevel:trustLevel.intValue withTofu:YES andOutgoing:(self.direction == MLCallDirectionOutgoing)])
+    else if([MLSignalStore acceptedTrustLevel:trustLevel.intValue withTofu:YES])
         return MLCallEncryptionStateToFU;
     return MLCallEncryptionStateClear;
 }

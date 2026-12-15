@@ -33,7 +33,7 @@
     [DataLayer initialize];
 }
 
-+(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu andOutgoing:(BOOL) outgoing
++(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu
 {
     //for better UX never refuse to encrypt/decrypt from/to old devices
     if(withTofu)
@@ -457,9 +457,9 @@
         NSData* dbIdentity= (NSData *)[self.sqliteDatabase executeScalar:@"SELECT IDENTITY FROM signalContactIdentity WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountID, @(address.deviceId), address.name]];
         if(dbIdentity)
             return YES;
+        // if at least one fingerprint isn't TOFU new fingerprints shouldn't be trusted (hasExplicitOmemoTrustActivated = YES)
+        // if all fingerprints are TOFU -> trust new ones with TOFU as well (hasExplicitOmemoTrustActivated = YES)
         MLContact* contact = [MLContact createContactFromJid:address.name andAccountID:self.accountID];
-        // if at least one fingerprint isn't TOFU new fingerprints shouldn't be trusted
-        // if all fingerprints are TOFU -> trust new ones with TOFU as well
         return [self.sqliteDatabase executeNonQuery:@"INSERT INTO signalContactIdentity \
             (account_id, contactName, contactDeviceId, identity, lastReceivedMsg, trustLevel) \
             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, ?);"
@@ -479,16 +479,23 @@
  */
 -(BOOL) isTrustedIdentity:(SignalAddress*) address identityKey:(NSData*) identityKey;
 {
-    //this method gets called by the C implementation of libsignal when *sending* messages (apparently not when receiving?).
+    //this method gets called by the C implementation of libsignal when sending messages and receiving a prekey message
     //this means, libsignal doesn't send messages to devices we return NO for, but happily receives and decrypts messages
-    //from these devices.
+    //from devices already in the signalContactIdentity table, even if they are untrusted now.
     //we already fixed this behavior by explicitly checking the deviceids for sending/receiving in MLOMEMO,
     //but still call acceptedTrustLevel: here, too, for good measures
-    int trustLevel = [self getTrustLevel:address identityKey:identityKey].intValue;
     NSData* storedIdentity = [self getIdentityForAddress:address];
     if(storedIdentity != nil && ![storedIdentity isEqual:identityKey])
-        trustLevel = 0;     //never trust an unknown identityKey if we already know this deviceid (new devices will differ in both)
-    return [[self class] acceptedTrustLevel:trustLevel withTofu:YES andOutgoing:YES];
+        return NO;     //never trust an unknown identityKey if we already know this deviceid (new devices will differ in both)
+    
+    //make sure this identity gets added to our database if it is unknown, even if we don't trust it
+    //this is needed to make sure we are able to show all devices (and establish sessions) even when pep is broken / the device is not advertised
+    //(libsignal will only call saveIdentity if we return YES in isTrustedIdentity, but that might not happen below in explicit trust mode)
+    if(storedIdentity == nil && identityKey != nil)
+        [self saveIdentity:address identityKey:identityKey];
+    
+    MLContact* contact = [MLContact createContactFromJid:address.name andAccountID:self.accountID];
+    return [[self class] acceptedTrustLevel:[self getTrustLevel:address identityKey:identityKey].intValue withTofu:!contact.hasExplicitOmemoTrustActivated];
 }
 
 -(NSData*) getIdentityForAddress:(SignalAddress*) address
@@ -626,13 +633,14 @@
         if(storedIdentity != nil && ![storedIdentity isEqual:identityKey])
             return (id)@(MLOmemoNotTrusted);
         
+        MLContact* contact = [MLContact createContactFromJid:address.name andAccountID:self.accountID];
         return [self.sqliteDatabase executeScalar:(@"SELECT \
                 CASE \
                     WHEN (trustLevel=0) THEN 0 \
                     WHEN (trustLevel=1 AND removedFromDeviceList IS NULL AND (lastReceivedMsg IS NULL OR unixepoch(lastReceivedMsg) >= unixepoch('now', '-90 day'))) THEN 100 \
                     WHEN (trustLevel=1 AND removedFromDeviceList IS NOT NULL) THEN 101 \
                     WHEN (trustLevel=1 AND removedFromDeviceList IS NULL AND (unixepoch(lastReceivedMsg) < unixepoch('now', '-90 day'))) THEN 102 \
-                    WHEN (COUNT(*)=0) THEN 100 \
+                    WHEN (COUNT(*)=0) THEN ? \
                     WHEN (trustLevel=2 AND removedFromDeviceList IS NULL AND (lastReceivedMsg IS NULL OR unixepoch(lastReceivedMsg) >= unixepoch('now', '-90 day'))) THEN 200 \
                     WHEN (trustLevel=2 AND removedFromDeviceList IS NOT NULL) THEN 201 \
                     WHEN (trustLevel=2 AND removedFromDeviceList IS NULL AND (unixepoch(lastReceivedMsg) < unixepoch('now', '-90 day'))) THEN 202 \
@@ -640,7 +648,7 @@
                 END \
                 FROM signalContactIdentity \
                 WHERE account_id=? AND contactDeviceId=? AND contactName=?; \
-                ") andArguments:@[self.accountID, @(address.deviceId), address.name]];
+                ") andArguments:@[@(contact.hasExplicitOmemoTrustActivated ? MLOmemoNotTrusted : MLOmemoToFU), self.accountID, @(address.deviceId), address.name]];
     }];
 }
 

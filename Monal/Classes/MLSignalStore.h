@@ -27,7 +27,7 @@
 @property (nonatomic, strong) SignalIdentityKeyPair* _Nullable identityKeyPair;
 @property (nonatomic, strong) SignalSignedPreKey* _Nullable signedPreKey;
 
-+(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu andOutgoing:(BOOL) outgoing;
++(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu;
 
 -(MLSignalStore* _Nonnull) initWithAccountID:(NSNumber* _Nonnull) accountID andAccountJid:(NSString* _Nonnull) accountJid;
 

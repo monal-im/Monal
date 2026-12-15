@@ -1390,15 +1390,33 @@ $$
     NSNumber* sid = [envelope findFirst:@"header@sid|uint"];
 
     //check if we trust this sender before trying to decrypt the content (we need to check our own devices for tofu, too)
-    NSMutableDictionary<NSString*, NSSet<NSNumber*>*>* contactDeviceMap = [self getContactDeviceMapForContactJid:(mucJid != nil ? mucJid : senderJid)];
-    NSSet<NSNumber*>* myDevices = [self knownDevicesForAddressName:self.account.connectionProperties.identity.jid];
-    if(myDevices.count > 1)
-        contactDeviceMap[self.account.connectionProperties.identity.jid] = myDevices;
-    NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>* recipientDeviceMap = [self createRecipientDeviceMapFromContactDeviceMap:contactDeviceMap withOutgoing:NO];
-    if(![recipientDeviceMap[senderJid] containsObject:sid])
+    //but only if this is an explicit trust contact or a mixed group where tofu isn't allowed, otherwise allow all devices
+    //(even unknown ones), because a broken PEP could be repaired by incoming (key transport) messages
+    BOOL anyRecipientAllowed = YES;
+    if(mucJid == nil)
+        anyRecipientAllowed = ![MLContact createContactFromJid:senderJid andAccountID:self.account.accountID].hasExplicitOmemoTrustActivated;
+    else if(mucJid != nil && ![[HelperTools defaultsDB] boolForKey:@"allowMixedTrustInGroups"])
+        for(NSDictionary* participant in [[DataLayer sharedInstance] getMembersAndParticipantsOfMuc:mucJid forAccountID:self.account.accountID])
+        {
+            NSString* mucContactJid = nilDefault(participant[@"participant_jid"], participant[@"member_jid"]);
+            if(mucContactJid != nil && [MLContact createContactFromJid:senderJid andAccountID:self.account.accountID].hasExplicitOmemoTrustActivated)
+            {
+                anyRecipientAllowed = NO;
+                break;
+            }
+        }
+    if(!anyRecipientAllowed)
     {
-        DDLogWarn(@"Received message from '%@' (possibly in muc: %@) device %@, but not trusted: ignoring!", senderJid, mucJid, sid);
-        return !returnErrorString ? nil : [NSString stringWithFormat:NSLocalizedString(@"Could not decrypt because you didn't trust the sender's device %u.", @""), sid.unsignedIntValue];
+        NSMutableDictionary<NSString*, NSSet<NSNumber*>*>* contactDeviceMap = [self getContactDeviceMapForContactJid:(mucJid != nil ? mucJid : senderJid)];
+        NSSet<NSNumber*>* myDevices = [self knownDevicesForAddressName:self.account.connectionProperties.identity.jid];
+        if(myDevices.count > 1)
+            contactDeviceMap[self.account.connectionProperties.identity.jid] = myDevices;
+        NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>* recipientDeviceMap = [self createRecipientDeviceMapFromContactDeviceMap:contactDeviceMap withOutgoing:NO];
+        if(![recipientDeviceMap[senderJid] containsObject:sid])
+        {
+            DDLogWarn(@"Received message from '%@' (possibly in muc: %@) device %@, but not trusted: ignoring!", senderJid, mucJid, sid);
+            return !returnErrorString ? nil : [NSString stringWithFormat:NSLocalizedString(@"Could not decrypt because you didn't trust the sender's device %u.", @""), sid.unsignedIntValue];
+        }
     }
     
     SignalAddress* address = [[SignalAddress alloc] initWithName:senderJid deviceId:(uint32_t)sid.unsignedIntValue];

@@ -3449,11 +3449,7 @@ static NSRegularExpression* fastTokenRemovalRegex;
                 self.bind2Inlined = YES;
                 
                 [sasl2InlinedElements addObject:[[MLXMLNode alloc] initWithElement:@"bind" andNamespace:@"urn:xmpp:bind:0" withAttributes:@{} andChildren:@[
-#if TARGET_OS_MACCATALYST
-                    [[MLXMLNode alloc] initWithElement:@"tag" andData: @"Monal-macOS"],
-#else
-                    [[MLXMLNode alloc] initWithElement:@"tag" andData: @"Monal-iOS"],
-#endif
+                    [[MLXMLNode alloc] initWithElement:@"tag" andData: kMonalTag],
                     //inline carbons enable into bind2 if possible
                     nilWrapper(
                         [self->_supportedBin2InlinedFeatures containsObject:@"urn:xmpp:carbons:2"]

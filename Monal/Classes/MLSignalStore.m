@@ -615,10 +615,30 @@
     }
     else
     {
-        // untrust all of our own devices except our own device id
+        // untrust all of our own devices, except our own device id
         [self.sqliteDatabase voidWriteTransaction:^{
             [self.sqliteDatabase executeNonQuery:@"UPDATE signalContactIdentity SET trustLevel=? WHERE account_id=? AND contactName=? AND contactDeviceId!=?;" andArguments:@[@(MLOmemoInternalNotTrusted), self.accountID, jid, @(self.deviceid)]];
             [[MLContact createContactFromJid:jid andAccountID:self.accountID] activateExplicitOmemoTrust];
+        }];
+    }
+}
+
+-(void) tofuAllDevicesFrom:(NSString*) jid
+{
+    if([jid isEqualToString:self.accountJid] == NO)
+    {
+        // set all devices to tofu
+        [self.sqliteDatabase voidWriteTransaction:^{
+            [self.sqliteDatabase executeNonQuery:@"UPDATE signalContactIdentity SET trustLevel=? WHERE account_id=? AND contactName=?;" andArguments:@[@(MLOmemoInternalToFU), self.accountID, jid]];
+            [[MLContact createContactFromJid:jid andAccountID:self.accountID] deactivateExplicitOmemoTrust];
+        }];
+    }
+    else
+    {
+        // set all of our own devices to tofu, except our own device id
+        [self.sqliteDatabase voidWriteTransaction:^{
+            [self.sqliteDatabase executeNonQuery:@"UPDATE signalContactIdentity SET trustLevel=? WHERE account_id=? AND contactName=? AND contactDeviceId!=?;" andArguments:@[@(MLOmemoInternalToFU), self.accountID, jid, @(self.deviceid)]];
+            [[MLContact createContactFromJid:jid andAccountID:self.accountID] deactivateExplicitOmemoTrust];
         }];
     }
 }

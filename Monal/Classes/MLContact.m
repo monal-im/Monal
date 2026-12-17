@@ -801,6 +801,12 @@ static NSMutableDictionary* _singletonCache;
     self.hasExplicitOmemoTrustActivated = YES;
 }
 
+-(void) deactivateExplicitOmemoTrust
+{
+    [[DataLayer sharedInstance] deactivateExplicitOmemoTrustForContact:self];
+    self.hasExplicitOmemoTrustActivated = NO;
+}
+
 #pragma mark - NSCoding
 
 -(void) encodeWithCoder:(NSCoder*) coder

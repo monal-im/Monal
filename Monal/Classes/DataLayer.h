@@ -320,6 +320,7 @@ extern NSString* const kMessageTypeFiletransfer;
 -(void) updateUsedPushServer:(NSString*) pushServer forAccount:(NSNumber*) accountID;
 -(void) markReachedMamArchiveTopForContact:(MLContact*) contact;
 -(void) activateExplicitOmemoTrustForContact:(MLContact*) contact;
+-(void) deactivateExplicitOmemoTrustForContact:(MLContact*) contact;
 
 
 

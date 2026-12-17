@@ -2344,6 +2344,13 @@ static NSDateFormatter* dbFormatter;
     }];
 }
 
+-(void) deactivateExplicitOmemoTrustForContact:(MLContact*) contact
+{
+    [self.db voidWriteTransaction:^{
+        [self.db executeNonQuery:@"UPDATE buddylist SET explicit_omemo_trust_activated=0 WHERE account_id=? AND buddy_name=?;" andArguments:@[contact.accountID, contact.contactJid]];
+    }];
+}
+
 -(void) deleteDelayedMessageStanzasForAccount:(NSNumber*) accountID
 {
     [self.db voidWriteTransaction:^{

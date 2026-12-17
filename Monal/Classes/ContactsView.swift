@@ -6,6 +6,12 @@
 //  Copyright © 2024 monal-im.org. All rights reserved.
 //
 
+extension MLContact {
+    var isInactiveInContactList: Bool {
+        return !(isSubscribedTo || hasOutgoingContactRequest || isSubscribedFrom)
+    }
+}
+
 struct ContactViewEntry: View {
     private let contact: MLContact
     @Binding private var selectedContactForContactDetails: MLContact?
@@ -60,6 +66,7 @@ struct ContactViewEntry: View {
                 }
             }
         }
+        .opacity(contact.isInactiveInContactList ? 0.45 : 1.0)
         .swipeActions(allowsFullSwipe: false) {
             // We do not use a Button with destructive role here as we would like to display the confirmation dialog first.
             // A destructive role would dismiss the row immediately, without waiting for the confirmation.
@@ -98,23 +105,14 @@ struct ContactsView: View {
         self.dismissWithContact = dismissWithContact
     }
 
-    private static func isNotSelfChatContact(contact: MLContact) -> Bool {
-        return !contact.isSelf && ContactsView.shouldDisplayContact(contact)
-    }
-    
-    private static func shouldDisplayContact(_ contact: MLContact) -> Bool {
-        return contact.isSubscribedTo || contact.hasOutgoingContactRequest || contact.isSubscribedFrom
-    }
-
     private var contactList: [MLContact] {
         // we want to display an empty contact list if we only have a self-chat
         // that way the image and text explaining how to add contacts will be visible
-        let withoutSelfChats = contacts.contacts.filter(ContactsView.isNotSelfChatContact)
+        let withoutSelfChats = contacts.contacts.filter { !$0.isSelf }
         if withoutSelfChats.count == 0 {
             return []
         }
-        return contacts.contacts
-            .filter(ContactsView.shouldDisplayContact)
+        return withoutSelfChats
             .sorted { ContactsView.sortingCriteria($0) < ContactsView.sortingCriteria($1) }
     }
 

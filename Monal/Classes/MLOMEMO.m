@@ -1702,6 +1702,11 @@ $$
     [self.monalSignalStore untrustAllDevicesFrom:jid];
 }
 
+-(void) tofuAllDevicesFrom:(NSString*) jid
+{
+    [self.monalSignalStore tofuAllDevicesFrom:jid];
+}
+
 -(NSData*) getIdentityForAddress:(SignalAddress*) address
 {
     return [self.monalSignalStore getIdentityForAddress:address];

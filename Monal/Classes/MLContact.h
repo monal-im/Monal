@@ -115,6 +115,7 @@ FOUNDATION_EXPORT MLContactSubscriptionAsk const kAskSubscribe NS_SWIFT_NAME(sub
 -(void) clearHistory;
 -(void) markReachedMamArchiveTop;
 -(void) activateExplicitOmemoTrust;
+-(void) deactivateExplicitOmemoTrust;
 -(void) removeShareInteractions;
 
 @end

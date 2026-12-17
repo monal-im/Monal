@@ -371,16 +371,34 @@ struct OmemoKeysForChatView: View {
     }
     
     @ViewBuilder
-    func trustModeText(ownKeys: Bool, explicitTrust: Bool) -> some View {
-        switch (ownKeys, explicitTrust) {
-            case (true, true):   Text(NSLocalizedString("Your own new devices must be manually trusted.", comment: "omemo trust mode")).foregroundColor(Color.green)
-            case (true, false):  Text(NSLocalizedString("Your own new devices will be automatically trusted (ToFu).", comment: "omemo trust mode"))
-            case (false, true):  Text(NSLocalizedString("New devices of this contact must be manually trusted.", comment: "omemo trust mode")).foregroundColor(Color.green)
-            case (false, false): Text(NSLocalizedString("New devices of this contact will be automatically trusted (ToFu).", comment: "omemo trust mode"))
+    func trustModeUi(ownKeys: Bool, contact: ObservableKVOWrapper<MLContact>) -> some View {
+        VStack(alignment:.leading) {
+            switch (ownKeys, contact.hasExplicitOmemoTrustActivated as Bool) {
+                case (true, true):   Text(NSLocalizedString("Your own new devices must be manually trusted. This will protect you from your xmpp server actively attacking your encryption, but you'll need to be careful which keys you trust: trusting a fingerprint without validating it will not protect you from an active attack!", comment: "omemo trust mode"))    //.foregroundColor(Color.green)
+                case (true, false):  Text(NSLocalizedString("Your own new devices will be automatically trusted (ToFu). This protects you from passive sniffing of your xmpp server, but won't protect you from your xmpp server actively attacking you by adding their own fingerprint as a new device.", comment: "omemo trust mode"))
+                case (false, true):  Text(NSLocalizedString("New devices of this contact must be manually trusted. This will protect you from your xmpp server actively attacking your encryption, but you'll need to be careful which keys you trust: trusting a fingerprint without validating it will not protect you from an active attack!", comment: "omemo trust mode"))     //.foregroundColor(Color.green)
+                case (false, false): Text(NSLocalizedString("New devices of this contact will be automatically trusted (ToFu). This protects you from passive sniffing of your xmpp server, but won't protect you from your xmpp server actively attacking you by adding their own fingerprint as a new device.", comment: "omemo trust mode"))
+            }
+            Button {
+                if contact.obj.hasExplicitOmemoTrustActivated {
+                    self.account!.omemo.tofuAllDevices(from: contact.obj.contactJid)
+                } else {
+                    self.account!.omemo.untrustAllDevices(from: contact.obj.contactJid)
+                }
+            } label: {
+                if contact.hasExplicitOmemoTrustActivated {
+                    Text(NSLocalizedString("Switch back to automatic trust", comment: "omemo trust mode switch"))
+                } else {
+                    Text(NSLocalizedString("Turn on explicit trust", comment: "omemo trust mode switch"))
+                }
+            }
+            .buttonStyle(MonalProminentButtonStyle())
         }
+        Spacer().frame(height: 16)
     }
-
+    
     var body: some View {
+        
         // workaround for the fact that NavigationLink inside a form forces a formatting we don't want
         if(self.selectedContact != nil) { // selectedContact is set to a value either when the user presses a QR code button or if there is only a single contact to choose from (-> user views a single account)
             NavigationLink(destination:LazyClosureView(OmemoQrCodeView(contact: self.selectedContact!)), isActive: $navigateToQRCodeView){}.hidden().disabled(true) // navigation happens as soon as our button sets navigateToQRCodeView to true...
@@ -395,23 +413,27 @@ struct OmemoKeysForChatView: View {
         }
         List {
             let helpDescription = isOwnKeys() ?
-            Text("These are your encryption keys. Each device is a different place you have logged in. You should trust a key when you have verified it. Double tap onto a fingerprint to copy to clipboard.") :
-            Text("You should trust a key when you have verified it. Verify by comparing the key below to the one on your contact's screen. Double tap onto a fingerprint to copy to clipboard..")
+            Text("These are your encryption keys. Each device is a different place you have logged in. You should only trust a key when you have verified it. Double tap onto a fingerprint to copy to clipboard.") :
+            Text("You should only trust a key when you have verified it. Verify by comparing the key below to the one on your contact's screen. Double tap onto a fingerprint to copy to clipboard.")
 
             Section(header:helpDescription) {
                 if (omemoKeys.contacts.count == 1) {
                     ForEach(self.contacts, id: \.0) { contact, devices in
                         VStack(alignment:.leading) {
-                            trustModeText(ownKeys:isOwnKeys(), explicitTrust:contact.hasExplicitOmemoTrustActivated)
-                            OmemoKeysForContactView(contact: contact, devices: devices)
+                            trustModeUi(ownKeys:isOwnKeys(), contact:contact)
+                            if contact.hasExplicitOmemoTrustActivated {
+                                OmemoKeysForContactView(contact: contact, devices: devices)
+                            }
                         }
                     }
                 } else {
                     ForEach(self.contacts, id: \.0) { contact, devices in
                         DisclosureGroup(content: {
                             VStack(alignment:.leading) {
-                                trustModeText(ownKeys:isOwnKeys(), explicitTrust:contact.hasExplicitOmemoTrustActivated)
-                                OmemoKeysForContactView(contact: contact, devices: devices)
+                                trustModeUi(ownKeys:isOwnKeys(), contact:contact)
+                                if contact.hasExplicitOmemoTrustActivated {
+                                    OmemoKeysForContactView(contact: contact, devices: devices)
+                                }
                             }
                         }, label: {
                             HStack {

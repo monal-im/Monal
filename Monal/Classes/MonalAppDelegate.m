@@ -161,8 +161,7 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     [MLProcessLock initializeForProcess:@"MainApp"];
     
     //lock process and disconnect an already running NotificationServiceExtension
-    [MLProcessLock lock];
-    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
+    [self lockToMainapp];
     
 #ifdef START_CLEAN
     //clear old db files so opening the database will copy over the seed db we prepared for our test
@@ -188,15 +187,6 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     
     // Remove stale promises left in the DB that weren't consumed last time we ran the app
     [MLPromise removeStalePromises];
-
-    //only proceed with launching if the NotificationServiceExtension is *not* running
-    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
-    {
-        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
-        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
-            [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-        }];
-    }
     
     return YES;
 }
@@ -500,11 +490,14 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
         [HelperTools signalResumption];
         
         DDLogInfo(@"Window got focus (key window)...");
-        [MLProcessLock lock];
+        
         @synchronized(self) {
             DDLogVerbose(@"Setting _shutdownPending to NO...");
             _shutdownPending = NO;
         }
+        
+        //only proceed with foregrounding if the NotificationServiceExtension is not running
+        [self lockToMainapp];
         
         //cancel already running background timer, we are now foregrounded again
         [self stopBackgroundTimer];
@@ -1062,14 +1055,13 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     [HelperTools signalResumption];
     
     DDLogInfo(@"Entering FG");
-    [MLProcessLock lock];
     
     @synchronized(self) {
         DDLogVerbose(@"Setting _shutdownPending to NO...");
         _shutdownPending = NO;
     }
     
-    //only show loading HUD if we really got freezed before
+    //only show loading HUD if we really got frozen before
     MBProgressHUD* loadingHUD;
     if(_wasFrozen)
     {
@@ -1083,14 +1075,7 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     
     //make sure the progress HUD is displayed before freezing the main thread
     //only proceed with foregrounding if the NotificationServiceExtension is not running
-    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
-    {
-        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
-        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
-            [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-        }];
-    }
+    [self lockToMainapp];
     
     //cancel already running background timer, we are now foregrounded again
     [self stopBackgroundTimer];
@@ -1541,15 +1526,7 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     };
     
     //only proceed with our BGTASK if the NotificationServiceExtension is not running
-    [MLProcessLock lock];
-    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
-    {
-        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
-        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
-            [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-        }];
-    }
+    [self lockToMainapp];
     
     //we allow ui bgtasks alongside "modern" bgtasks to extend our runtime in case the "modern" background tasks only provde a few seconds of bgtime
 //     if(self->_bgTask != UIBackgroundTaskInvalid)
@@ -1646,15 +1623,7 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     };
     
     //only proceed with our BGTASK if the NotificationServiceExtension is not running
-    [MLProcessLock lock];
-    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
-    {
-        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
-        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
-            [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-        }];
-    }
+    [self lockToMainapp];
     
     //we allow ui bgtasks alongside "modern" bgtasks to extend our runtime in case the "modern" background tasks only provde a few seconds of bgtime
 //     if(self->_bgTask != UIBackgroundTaskInvalid)
@@ -1810,15 +1779,7 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
     DDLogInfo(@"got incomingWakeupWithCompletionHandler with ID %@", completionId);
     
     //only proceed with handling wakeup if the NotificationServiceExtension is not running
-    [MLProcessLock lock];
-    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
-    {
-        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
-        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
-            [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
-        }];
-    }
+    [self lockToMainapp];
     
     //don't use *self* connectIfNecessary] because we already have a background task here
     //that gets stopped once we call the completionHandler
@@ -2007,6 +1968,22 @@ typedef NS_ENUM(NSUInteger, MLGracefulTimeoutType) {
             break;
         }
     }];
+}
+
+-(void) lockToMainapp
+{
+    //lock process and disconnect an already running NotificationServiceExtension
+    [MLProcessLock lock];
+    [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
+    
+    //only proceed with launching if the NotificationServiceExtension is *not* running
+    if([MLProcessLock checkRemoteRunning:@"NotificationServiceExtension"])
+    {
+        DDLogInfo(@"NotificationServiceExtension is running, waiting for its termination");
+        [MLProcessLock waitForRemoteTermination:@"NotificationServiceExtension" withLoopHandler:^{
+            [[IPC sharedInstance] sendMessage:@"Monal.disconnectAll" withData:nil to:@"NotificationServiceExtension"];
+        }];
+    }
 }
 
 @end

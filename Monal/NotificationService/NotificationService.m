@@ -124,6 +124,14 @@
     }
 }
 
+-(void) suspendAppex
+{
+    [HelperTools signalSuspension];
+    [NotificationService setAppexCleanShutdownStatus:YES];
+    
+    DDLogInfo(@"Now waiting for appex process suspension...");
+}
+
 -(void) killAppex
 {
     //notify about pending app freeze (don't queue this notification because it should be handled IMMEDIATELY and INLINE)
@@ -197,7 +205,6 @@
     //feed all waiting handlers with empty notifications to silence them and commit suicide afterwards
     while([self feedNextHandler])
         ;
-    [self killAppex];
 }
 
 -(void) incomingPush:(void (^)(UNNotificationContent* _Nullable)) contentHandler
@@ -318,12 +325,14 @@
                 //do the same things we would do for the (really) first push (e.g. connect our accounts)
                 //NOTE: because we can only reach this code if at least one push already came in and triggered the expiration timer, the following should never happen
                 MLAssert(![self checkAndUpdateFirstPush:YES], @"first push was already YES, that should never happen");
-                
-                //retrigger the first push logic
-                [self incomingPush:nil];
+                [self incomingPush:nil];        //retrigger the first push logic
             }
             else
-                [self killAppex];
+            {
+                //we will suspend the appex and get a new first push on resume --> set self.firstPush to YES and
+                //NOTE: because we can only reach this code if at least one push already came in and triggered the expiration timer, the following should never happen
+                MLAssert(![self checkAndUpdateFirstPush:YES], @"first push was already YES, that should never happen");
+                [self suspendAppex];        //just suspend to save power
         }
         else
         {
@@ -489,6 +498,9 @@ static BOOL warnUnclean = NO;
 
 -(id) init
 {
+    //resume logging and other core tasks
+    [HelperTools signalResumption];
+    
     DDLogInfo(@"Initializing notification service extension class");
     self = [super init];
     return self;
@@ -502,6 +514,9 @@ static BOOL warnUnclean = NO;
 
 -(void) didReceiveNotificationRequest:(UNNotificationRequest*) request withContentHandler:(void (^)(UNNotificationContent* _Nonnull)) contentHandler
 {
+    //resume logging and other core tasks
+    [HelperTools signalResumption];
+    
     //make sure to handle complete push and properly proxy it while not racing with expired handlers
     @synchronized(handlers) {
         DDLogInfo(@"Notification handler called (request id: %@)", request.identifier);

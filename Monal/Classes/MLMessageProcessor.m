@@ -614,7 +614,7 @@ static NSMutableDictionary* _typingNotifications;
         NSString* actualFromToUse = nil;
         if(possiblyUnknownContact.isMuc)
         {
-            if([kMucTypeChannel isEqualToString:[[DataLayer sharedInstance] getMucTypeOfRoom:messageNode.fromUser andAccount:account.accountID]])
+            if([kMucTypeChannel isEqualToString:[[DataLayer sharedInstance] getMucTypeOfRoom:messageNode.fromUser andAccount:account.accountID]] && [[account.mucProcessor getRoomFeaturesForMuc:messageNode.fromUser] containsObject:@"urn:xmpp:occupant-id:0"])
             {
                 occupantIdToUse = occupantId;
                 actualFromToUse = actualFrom;

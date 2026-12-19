@@ -333,6 +333,7 @@
                 //NOTE: because we can only reach this code if at least one push already came in and triggered the expiration timer, the following should never happen
                 MLAssert(![self checkAndUpdateFirstPush:YES], @"first push was already YES, that should never happen");
                 [self suspendAppex];        //just suspend to save power
+            }
         }
         else
         {

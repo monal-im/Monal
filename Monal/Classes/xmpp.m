@@ -2372,9 +2372,9 @@ static NSRegularExpression* fastTokenRemovalRegex;
                 //extract stanza-id from message itself and check stanza-id @by according to the rules outlined in XEP-0359
                 if(!stanzaid)
                 {
-                    if(![messageNode check:@"/<type=groupchat>"] && [self.connectionProperties.identity.jid isEqualToString:[messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id@by"]])
+                    if(![messageNode check:@"/<type=groupchat>"] && [self.connectionProperties.identity.jid isEqualToString:[messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id@by"]] && [self.connectionProperties.accountDiscoFeatures containsObject:@"urn:xmpp:sid:0"])
                         stanzaid = [messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id@id"];
-                    else if([messageNode check:@"/<type=groupchat>"] && [messageNode.fromUser isEqualToString:[messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id@by"]])
+                    else if([messageNode check:@"/<type=groupchat>"] && [messageNode.fromUser isEqualToString:[messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id@by"]] && [[self.mucProcessor getRoomFeaturesForMuc:messageNode.fromUser] containsObject:@"urn:xmpp:sid:0"])
                         stanzaid = [messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id@id"];
                 }
                 

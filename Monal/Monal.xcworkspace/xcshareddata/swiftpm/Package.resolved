@@ -42,7 +42,7 @@
         "repositoryURL": "https://github.com/sbooth/CSQLite.git",
         "state": {
           "branch": "main",
-          "revision": "d126995f00f971441a1a195cf6be48d673eba376",
+          "revision": "4c783f816fe43315013cd5bcd1af3dddd4be22fc",
           "version": null
         }
       },
@@ -150,7 +150,7 @@
         "repositoryURL": "https://github.com/monal-im/sqlite3-package",
         "state": {
           "branch": "main",
-          "revision": "4174fb7e23124259f2d6874eb61b301d944421ad",
+          "revision": "5f5f2051481106618ef9eca7accca7b2f59b2d9a",
           "version": null
         }
       },

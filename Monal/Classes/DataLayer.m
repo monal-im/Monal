@@ -126,10 +126,10 @@ static NSDateFormatter* dbFormatter;
             NSMutableDictionary* accounts = [NSMutableDictionary new];
             for(NSString* jid in accountsToMigrate)
             {
-                NSNumber* newAccountID = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
-                accounts[jid] = newAccountID;
+                NSNumber* accountId = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
+                accounts[jid] = accountId;
                 NSString* password = [SnikketMigration getAccountPasswordFor:jid];
-                [[MLXMPPManager sharedInstance] updatePassword:password forAccount:newAccountID];
+                [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountId];
             }
 
             //migrate buddylist

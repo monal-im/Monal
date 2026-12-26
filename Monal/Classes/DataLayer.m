@@ -103,7 +103,11 @@ static NSDateFormatter* dbFormatter;
     MLSQLite* snikketDB = [MLSQLite sharedInstanceForFile:snikketPath];
     MLSQLite* monalDB = [MLSQLite sharedInstanceForFile:[[HelperTools getContainerURLForPathComponents:@[@"sworim.sqlite"]] path]];
 
-    [self migrateAccountsWithSnikketDB:snikketDB andMonalDB:monalDB];
+    [snikketDB voidReadTransaction:^{
+        [monalDB voidWriteTransaction:^{
+            [self migrateAccountsWithSnikketDB:snikketDB andMonalDB:monalDB];
+        }];
+    }];
 }
 
 +(void) migrateAccountsWithSnikketDB:(MLSQLite*) snikketDB andMonalDB:(MLSQLite*) monalDB

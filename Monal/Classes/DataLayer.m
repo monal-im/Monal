@@ -105,9 +105,7 @@ static NSDateFormatter* dbFormatter;
 
     [snikketDB voidReadTransaction:^{
         [monalDB voidWriteTransaction:^{
-            NSMutableSet<NSString*>* accountsToMigrate = [NSMutableSet new];
-            [accountsToMigrate addObjectsFromArray:[snikketDB executeScalarReader:@"SELECT DISTINCT account FROM chat_history ORDER BY timestamp ASC;"]];
-            [accountsToMigrate addObjectsFromArray:[snikketDB executeScalarReader:@"SELECT DISTINCT account FROM chats ORDER BY timestamp ASC;"]];
+            NSArray<NSString*>* accountsToMigrate = [SnikketMigration getAccounts];
 
             for(NSString* jid in accountsToMigrate)
                 [self migrateAccountWithJid:jid withSnikketDB:snikketDB andMonalDB:monalDB];

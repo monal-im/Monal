@@ -128,9 +128,8 @@ static NSDateFormatter* dbFormatter;
             {
                 NSNumber* newAccountID = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
                 accounts[jid] = newAccountID;
-                NSNumber* accountID = accounts[jid];
                 NSString* password = [SnikketMigration getAccountPasswordFor:jid];
-                [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountID];
+                [[MLXMPPManager sharedInstance] updatePassword:password forAccount:newAccountID];
             }
 
             //migrate buddylist

@@ -126,17 +126,17 @@ static NSDateFormatter* dbFormatter;
             NSMutableDictionary* accounts = [NSMutableDictionary new];
             for(NSString* jid in accountsToMigrate)
             {
-                NSNumber* accountId = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
-                accounts[jid] = accountId;
+                NSNumber* accountID = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
+                accounts[jid] = accountID;
                 NSString* password = [SnikketMigration getAccountPasswordFor:jid];
-                [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountId];
+                [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountID];
             }
 
             //migrate buddylist
             for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chats ORDER BY timestamp ASC;"])
             {
-                NSNumber* accountId = accounts[row[@"account"]];
-                MLAssert(accountId != nil, @"Account ID should never be nil!", (@{@"row": row}));
+                NSNumber* accountID = accounts[row[@"account"]];
+                MLAssert(accountID != nil, @"Account ID should never be nil!", (@{@"row": row}));
 
                 //extract encryption and notification settings
                 BOOL mentionOnly = NO;
@@ -165,7 +165,7 @@ static NSDateFormatter* dbFormatter;
                 }
 
                 [monalDB executeNonQuery:@"INSERT INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, buddy_name) DO UPDATE SET subscription='both';" andArguments:@[
-                    accountId,
+                    accountID,
                     row[@"jid"],
                     @"",
                     @"",
@@ -180,8 +180,8 @@ static NSDateFormatter* dbFormatter;
             //migrate all non-chats buddies into buddylist (possibly muc jids not in our snikket roster)
             for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chat_history ORDER BY timestamp ASC;"])
             {
-                NSNumber* accountId = accounts[row[@"account"]];
-                MLAssert(accountId != nil, @"Account ID should never be nil!", (@{@"row": row}));
+                NSNumber* accountID = accounts[row[@"account"]];
+                MLAssert(accountID != nil, @"Account ID should never be nil!", (@{@"row": row}));
 
                 //just use default encryption and notification settings (there are non in the snikket db)
                 BOOL mentionOnly = NO;
@@ -189,7 +189,7 @@ static NSDateFormatter* dbFormatter;
                 BOOL encrypted = YES;
 
                 [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
-                    accountId,
+                    accountID,
                     row[@"jid"],
                     @"",
                     @"",

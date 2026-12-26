@@ -105,39 +105,31 @@ static NSDateFormatter* dbFormatter;
 
     [snikketDB voidReadTransaction:^{
         [monalDB voidWriteTransaction:^{
-            [self migrateAccountsWithSnikketDB:snikketDB andMonalDB:monalDB];
-        }];
-    }];
-}
-
-+(void) migrateAccountsWithSnikketDB:(MLSQLite*) snikketDB andMonalDB:(MLSQLite*) monalDB
-{
-    //CREATE TABLE 'message_history' ( 'message_history_id' integer NOT NULL, 'account_id' integer NOT NULL, 'buddy_name' TEXT NOT NULL, 'inbound' BOOL NOT NULL DEFAULT 0, 'timestamp' datetime NOT NULL, 'message' blob NOT NULL, 'actual_from' text COLLATE nocase, 'messageid' text COLLATE nocase, 'messageType' text, 'sent' bool, 'received' bool, 'unread' bool, 'encrypted' bool DEFAULT FALSE, 'previewText' text, 'previewImage' text, 'stanzaid' text COLLATE nocase, 'errorType' text COLLATE nocase, 'errorReason' text, 'displayed' BOOL DEFAULT FALSE, 'displayMarkerWanted' BOOL DEFAULT FALSE, participant_jid TEXT DEFAULT NULL, retracted BOOL DEFAULT false, occupant_id VARCHAR(128) NULL DEFAULT NULL, PRIMARY KEY('message_history_id' AUTOINCREMENT), FOREIGN KEY('account_id') REFERENCES 'account'('account_id') ON DELETE CASCADE, FOREIGN KEY('account_id', 'buddy_name') REFERENCES 'buddylist'('account_id', 'buddy_name') ON DELETE CASCADE )
-
-    //CREATE TABLE 'buddylist' ( 'buddy_id' integer NOT NULL, 'account_id' integer NOT NULL, 'buddy_name' varchar(255) COLLATE nocase, 'full_name' varchar(255), 'nick_name' varchar(255), 'iconhash' varchar(200), 'state' varchar(20), 'status' varchar(200), 'Muc' bool, 'muc_subject' varchar(1024), 'muc_nick' varchar(255), 'backgroundImage' text, 'encrypt' bool, 'subscription' varchar(50), 'ask' varchar(50), 'messageDraft' text, 'lastMucStanzaId' text DEFAULT NULL, muted BOOL DEFAULT FALSE, 'latest_read_message_history_id' INTEGER NOT NULL DEFAULT -1, mentionOnly BOOL DEFAULT FALSE, lastInteraction INTEGER DEFAULT NULL, 'muc_type' VARCHAR(10) DEFAULT NULL, muc_occupant_id VARCHAR(128) NULL DEFAULT NULL, reached_mam_archive_top BOOL DEFAULT FALSE, explicit_omemo_trust_activated BOOL DEFAULT FALSE, UNIQUE('account_id', 'buddy_name'), PRIMARY KEY('buddy_id' AUTOINCREMENT), FOREIGN KEY('account_id') REFERENCES 'account'('account_id') ON DELETE CASCADE )
-
-    [snikketDB voidReadTransaction:^{
-        [monalDB voidWriteTransaction:^{
             NSMutableSet<NSString*>* accountsToMigrate = [NSMutableSet new];
             [accountsToMigrate addObjectsFromArray:[snikketDB executeScalarReader:@"SELECT DISTINCT account FROM chat_history ORDER BY timestamp ASC;"]];
             [accountsToMigrate addObjectsFromArray:[snikketDB executeScalarReader:@"SELECT DISTINCT account FROM chats ORDER BY timestamp ASC;"]];
 
-            //create all accounts mentioned in any table
-            NSMutableDictionary* accounts = [NSMutableDictionary new];
             for(NSString* jid in accountsToMigrate)
-            {
-                NSNumber* accountID = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
-                accounts[jid] = accountID;
-                NSString* password = [SnikketMigration getAccountPasswordFor:jid];
-                [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountID];
-            }
+                [self migrateAccountWithJid:jid withSnikketDB:snikketDB andMonalDB:monalDB];
+        }];
+    }];
+}
+
++(void) migrateAccountWithJid:(NSString*) jid withSnikketDB:(MLSQLite*) snikketDB andMonalDB:(MLSQLite*) monalDB
+{
+    //CREATE TABLE 'message_history' ( 'message_history_id' integer NOT NULL, 'account_id' integer NOT NULL, 'buddy_name' TEXT NOT NULL, 'inbound' BOOL NOT NULL DEFAULT 0, 'timestamp' datetime NOT NULL, 'message' blob NOT NULL, 'actual_from' text COLLATE nocase, 'messageid' text COLLATE nocase, 'messageType' text, 'sent' bool, 'received' bool, 'unread' bool, 'encrypted' bool DEFAULT FALSE, 'previewText' text, 'previewImage' text, 'stanzaid' text COLLATE nocase, 'errorType' text COLLATE nocase, 'errorReason' text, 'displayed' BOOL DEFAULT FALSE, 'displayMarkerWanted' BOOL DEFAULT FALSE, participant_jid TEXT DEFAULT NULL, retracted BOOL DEFAULT false, occupant_id VARCHAR(128) NULL DEFAULT NULL, PRIMARY KEY('message_history_id' AUTOINCREMENT), FOREIGN KEY('account_id') REFERENCES 'account'('account_id') ON DELETE CASCADE, FOREIGN KEY('account_id', 'buddy_name') REFERENCES 'buddylist'('account_id', 'buddy_name') ON DELETE CASCADE )
+
+    //CREATE TABLE 'buddylist' ( 'buddy_id' integer NOT NULL, 'account_id' integer NOT NULL, 'buddy_name' varchar(255) COLLATE nocase, 'full_name' varchar(255), 'nick_name' varchar(255), 'iconhash' varchar(200), 'state' varchar(20), 'status' varchar(200), 'Muc' bool, 'muc_subject' varchar(1024), 'muc_nick' varchar(255), 'backgroundImage' text, 'encrypt' bool, 'subscription' varchar(50), 'ask' varchar(50), 'messageDraft' text, 'lastMucStanzaId' text DEFAULT NULL, muted BOOL DEFAULT FALSE, 'latest_read_message_history_id' INTEGER NOT NULL DEFAULT -1, mentionOnly BOOL DEFAULT FALSE, lastInteraction INTEGER DEFAULT NULL, 'muc_type' VARCHAR(10) DEFAULT NULL, muc_occupant_id VARCHAR(128) NULL DEFAULT NULL, reached_mam_archive_top BOOL DEFAULT FALSE, explicit_omemo_trust_activated BOOL DEFAULT FALSE, UNIQUE('account_id', 'buddy_name'), PRIMARY KEY('buddy_id' AUTOINCREMENT), FOREIGN KEY('account_id') REFERENCES 'account'('account_id') ON DELETE CASCADE )
+    [snikketDB voidReadTransaction:^{
+        [monalDB voidWriteTransaction:^{
+
+            NSNumber* accountID = [[MLXMPPManager sharedInstance] addAccountForJid:jid hardcodedServer:nil hardcodedPort:nil forceDirectTLS:NO allowPlainAuth:NO];     //snikket server won't support PLAIN anyways, so every PLAIN possibly is an attack
+            NSString* password = [SnikketMigration getAccountPasswordFor:jid];
+            [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountID];
 
             //migrate buddylist
-            for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chats ORDER BY timestamp ASC;"])
+            for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chats WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
             {
-                NSNumber* accountID = accounts[row[@"account"]];
-                MLAssert(accountID != nil, @"Account ID should never be nil!", (@{@"row": row}));
-
                 //extract encryption and notification settings
                 BOOL mentionOnly = NO;
                 BOOL muted = NO;
@@ -178,11 +170,8 @@ static NSDateFormatter* dbFormatter;
             }
 
             //migrate all non-chats buddies into buddylist (possibly muc jids not in our snikket roster)
-            for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chat_history ORDER BY timestamp ASC;"])
+            for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chat_history WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
             {
-                NSNumber* accountID = accounts[row[@"account"]];
-                MLAssert(accountID != nil, @"Account ID should never be nil!", (@{@"row": row}));
-
                 //just use default encryption and notification settings (there are non in the snikket db)
                 BOOL mentionOnly = NO;
                 BOOL muted = NO;
@@ -205,7 +194,7 @@ static NSDateFormatter* dbFormatter;
 
             //CREATE TABLE 'filetransfer_info' ( 'message_history_id' INTEGER NOT NULL PRIMARY KEY, 'mime_type' VARCHAR(128) DEFAULT NULL, 'size' INTEGER DEFAULT NULL, FOREIGN KEY('message_history_id') REFERENCES 'message_history'('message_history_id') ON DELETE CASCADE )
 
-            for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chat_history ORDER BY timestamp ASC;"])
+            for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chat_history WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
             {
                 BOOL inbound = YES;
                 BOOL unread = NO;
@@ -248,7 +237,7 @@ static NSDateFormatter* dbFormatter;
                 extern NSString* const kMessageTypeFiletransfer;
                 */
                 [monalDB executeNonQuery:@"INSERT INTO message_history (account_id, buddy_name, inbound, timestamp, message, actual_from, unread, sent, displayMarkerWanted, messageid, messageType, encrypted, stanzaid, participant_jid, occupant_id, received, errorType) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
-                    accounts[row[@"account"]],
+                    accountID,
                     row[@"jid"],
                     @(inbound),
                     [dbFormatter stringFromDate:(row[@"timestamp"] ? [NSDate dateWithTimeIntervalSince1970:timestamp] : [NSDate date])],

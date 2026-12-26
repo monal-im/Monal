@@ -123,6 +123,9 @@ static NSDateFormatter* dbFormatter;
             NSString* password = [SnikketMigration getAccountPasswordFor:jid];
             [[MLXMPPManager sharedInstance] updatePassword:password forAccount:accountID];
 
+            if(![SnikketMigration isAccountActiveFor:jid])
+                [monalDB executeNonQuery:@"UPDATE account SET enabled=0 WHERE account_id=?;" andArguments:@[accountID]];
+
             //migrate buddylist
             for(NSDictionary* row in [snikketDB executeReader:@"SELECT * FROM chats WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
             {

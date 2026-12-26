@@ -105,9 +105,7 @@ static NSDateFormatter* dbFormatter;
 
     [snikketDB voidReadTransaction:^{
         [monalDB voidWriteTransaction:^{
-            NSArray<NSString*>* accountsToMigrate = [SnikketMigration getAccounts];
-
-            for(NSString* jid in accountsToMigrate)
+            for(NSString* jid in [SnikketMigration getAccounts])
                 [self migrateAccountWithJid:jid withSnikketDB:snikketDB andMonalDB:monalDB];
         }];
     }];

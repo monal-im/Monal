@@ -103,6 +103,11 @@ static NSDateFormatter* dbFormatter;
     MLSQLite* snikketDB = [MLSQLite sharedInstanceForFile:snikketPath];
     MLSQLite* monalDB = [MLSQLite sharedInstanceForFile:[[HelperTools getContainerURLForPathComponents:@[@"sworim.sqlite"]] path]];
 
+    [self migrateAccountsWithSnikketDB:snikketDB andMonalDB:monalDB];
+}
+
++(void) migrateAccountsWithSnikketDB:(MLSQLite*) snikketDB andMonalDB:(MLSQLite*) monalDB
+{
     //CREATE TABLE 'message_history' ( 'message_history_id' integer NOT NULL, 'account_id' integer NOT NULL, 'buddy_name' TEXT NOT NULL, 'inbound' BOOL NOT NULL DEFAULT 0, 'timestamp' datetime NOT NULL, 'message' blob NOT NULL, 'actual_from' text COLLATE nocase, 'messageid' text COLLATE nocase, 'messageType' text, 'sent' bool, 'received' bool, 'unread' bool, 'encrypted' bool DEFAULT FALSE, 'previewText' text, 'previewImage' text, 'stanzaid' text COLLATE nocase, 'errorType' text COLLATE nocase, 'errorReason' text, 'displayed' BOOL DEFAULT FALSE, 'displayMarkerWanted' BOOL DEFAULT FALSE, participant_jid TEXT DEFAULT NULL, retracted BOOL DEFAULT false, occupant_id VARCHAR(128) NULL DEFAULT NULL, PRIMARY KEY('message_history_id' AUTOINCREMENT), FOREIGN KEY('account_id') REFERENCES 'account'('account_id') ON DELETE CASCADE, FOREIGN KEY('account_id', 'buddy_name') REFERENCES 'buddylist'('account_id', 'buddy_name') ON DELETE CASCADE )
 
     //CREATE TABLE 'buddylist' ( 'buddy_id' integer NOT NULL, 'account_id' integer NOT NULL, 'buddy_name' varchar(255) COLLATE nocase, 'full_name' varchar(255), 'nick_name' varchar(255), 'iconhash' varchar(200), 'state' varchar(20), 'status' varchar(200), 'Muc' bool, 'muc_subject' varchar(1024), 'muc_nick' varchar(255), 'backgroundImage' text, 'encrypt' bool, 'subscription' varchar(50), 'ask' varchar(50), 'messageDraft' text, 'lastMucStanzaId' text DEFAULT NULL, muted BOOL DEFAULT FALSE, 'latest_read_message_history_id' INTEGER NOT NULL DEFAULT -1, mentionOnly BOOL DEFAULT FALSE, lastInteraction INTEGER DEFAULT NULL, 'muc_type' VARCHAR(10) DEFAULT NULL, muc_occupant_id VARCHAR(128) NULL DEFAULT NULL, reached_mam_archive_top BOOL DEFAULT FALSE, explicit_omemo_trust_activated BOOL DEFAULT FALSE, UNIQUE('account_id', 'buddy_name'), PRIMARY KEY('buddy_id' AUTOINCREMENT), FOREIGN KEY('account_id') REFERENCES 'account'('account_id') ON DELETE CASCADE )

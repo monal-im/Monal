@@ -25,6 +25,28 @@ public class SnikketMigration: NSObject {
     }
 
     @objc
+    static func isAccountActive(for jid: String) -> Bool {
+        let query = getAccountQuery(jid);
+
+        var result: CFTypeRef?;
+
+        guard SecItemCopyMatching(query as CFDictionary, &result) == noErr else {
+            return true;
+        }
+
+        guard let r = result as? [String: NSObject] else {
+            return true;
+        }
+
+        var dict: [String: Any] = [:]
+        if let data = r[String(kSecAttrGeneric)] as? NSData {
+            dict = NSKeyedUnarchiver.unarchiveObject(with: data as Data) as? [String: Any] ?? [:];
+        }
+
+        return dict["active"] as? Bool ?? true
+    }
+
+    @objc
     static func getAccountPassword(for account: String) -> String? {
         let query = getAccountQuery(account, withData: kSecReturnData);
 

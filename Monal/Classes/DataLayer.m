@@ -284,6 +284,19 @@ static NSDateFormatter* dbFormatter;
                         ]];
                 }
             }
+
+            for(NSDictionary* row in [snikketDB executeReader:@"SELECT * from chats where account = ? ORDER by timestamp ASC;" andArguments:@[jid]])
+            {
+                NSTimeInterval timestamp = (NSTimeInterval)((NSNumber*)row[@"timestamp"]).longLongValue/1000.0;
+                [monalDB executeNonQuery:@"INSERT INTO activechats (account_id, buddy_name, lastMessageTime, lastMesssage, pinned) VALUES (?, ?, ?, ?, ?);" andArguments:@[
+                    accountID,
+                    row[@"jid"],
+                    [dbFormatter stringFromDate:(row[@"timestamp"] ? [NSDate dateWithTimeIntervalSince1970:timestamp] : [NSDate date])],
+                    nilWrapper(nil),
+                    @NO,
+                ]];
+            }
+
         }];
     }];
 }

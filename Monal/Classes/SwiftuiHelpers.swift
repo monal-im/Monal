@@ -216,15 +216,18 @@ extension View {
     }
 }
 
-struct MonalProminentButtonStyle: ButtonStyle {
+struct MonalProminentButtonStyle: PrimitiveButtonStyle {
     @Environment(\.isEnabled) var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(10)
-            .background(Color.accentColor)
-            .foregroundColor(Color(UIColor.systemBackground))
-            .fontWeight(isEnabled ? .bold : .regular)
-            .cornerRadius(10)
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label
+                .padding(10)
+                .background(Color.accentColor)
+                .foregroundColor(Color(UIColor.systemBackground))
+                .fontWeight(isEnabled ? .bold : .regular)
+                .cornerRadius(10)
+        }
+        .buttonStyle(.borderless)
     }
 }
 

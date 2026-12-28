@@ -240,7 +240,7 @@ struct OmemoKeysForContactView: View {
     @State private var showDeleteKeyAlert = false
     @State private var selectedDeviceForDeletion : NSNumber
     @ObservedObject private var contact: ObservableKVOWrapper<MLContact>
-    @ObservedObject private var devices: OmemoKeysForContact
+    @StateObject private var devices: OmemoKeysForContact
 
     private var deviceId: NSNumber {
         return account.omemo.getDeviceId()
@@ -254,11 +254,11 @@ struct OmemoKeysForContactView: View {
     private let ownKeys: Bool
 
     init(contact: ObservableKVOWrapper<MLContact>, devices: OmemoKeysForContact) {
-        let account = (contact.account as xmpp?)!
+        let account = contact.obj.account!
         self.ownKeys = (account.connectionProperties.identity.jid == contact.obj.contactJid)
         self.contact = contact
         self.account = account
-        self.devices = devices
+        _devices = StateObject(wrappedValue:devices)
         self.selectedDeviceForDeletion = -1
     }
 
@@ -304,9 +304,9 @@ struct OmemoKeysForContactView: View {
             
             Button {
                 if contact.obj.hasExplicitOmemoTrustActivated {
-                    self.account.omemo.tofuAllDevices(from: contact.obj.contactJid)
+                    contact.obj.deactivateExplicitOmemoTrust()
                 } else {
-                    self.account.omemo.untrustAllDevices(from: contact.obj.contactJid)
+                    contact.obj.activateExplicitOmemoTrust()
                 }
             } label: {
                 if contact.hasExplicitOmemoTrustActivated {
@@ -483,11 +483,7 @@ struct OmemoKeysForChatView: View {
 }
 
 struct OmemoKeysView: View {
-    @ObservedObject private var omemoKeys: OmemoKeysForChat
-
-    init(omemoKeys: OmemoKeysForChat) {
-        self.omemoKeys = omemoKeys
-    }
+    @StateObject var omemoKeys: OmemoKeysForChat
 
     private var viewContact: ObservableKVOWrapper<MLContact>? {
         return omemoKeys.viewContact

@@ -54,9 +54,6 @@ NS_ASSUME_NONNULL_BEGIN
 -(void) checkIfSessionIsStillNeeded:(NSString*) buddyJid isMuc:(BOOL) isMuc;
 -(NSNumber*) getDeviceId;
 
--(void) untrustAllDevicesFrom:(NSString*) jid;
--(void) tofuAllDevicesFrom:(NSString*) jid;
-
 //debug button in contactdetails ui
 -(void) clearAllSessionsForJid:(NSString*) jid;
 @end

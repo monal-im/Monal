@@ -37,6 +37,11 @@ static NSMutableDictionary* _singletonCache;
 -(void) updateBookmarks;
 @end
 
+@interface MLOMEMO ()
+-(void) untrustAllDevicesFrom:(NSString*) jid;
+-(void) tofuAllDevicesFrom:(NSString*) jid;
+@end
+
 @interface MLContact ()
 {
     NSInteger _unreadCount;
@@ -798,12 +803,14 @@ static NSMutableDictionary* _singletonCache;
 -(void) activateExplicitOmemoTrust
 {
     [[DataLayer sharedInstance] activateExplicitOmemoTrustForContact:self];
+    [self.account.omemo untrustAllDevicesFrom:self.contactJid];
     self.hasExplicitOmemoTrustActivated = YES;
 }
 
 -(void) deactivateExplicitOmemoTrust
 {
     [[DataLayer sharedInstance] deactivateExplicitOmemoTrustForContact:self];
+    [self.account.omemo tofuAllDevicesFrom:self.contactJid];
     self.hasExplicitOmemoTrustActivated = NO;
 }
 

@@ -32,7 +32,7 @@
     [DataLayer initialize];
 }
 
-+(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu andOutgoing:(BOOL) outgoing
++(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu
 {
     //for better UX never refuse to encrypt/decrypt from/to old devices
     if(withTofu)
@@ -59,6 +59,7 @@
     _dbPath = [[HelperTools getContainerURLForPathComponents:@[@"sworim.sqlite"]] path];
     
     self.accountId = accountId;
+    self.accountJid = accountJid;
     NSArray* data = [self.sqliteDatabase idReadTransaction:^{
         return [self.sqliteDatabase executeReader:@"SELECT identityPrivateKey, deviceid, identityPublicKey FROM signalIdentity WHERE account_id=?;" andArguments:@[accountId]];
     }];
@@ -67,7 +68,6 @@
     if(row)
     {
         self.deviceid = [(NSNumber *)[row objectForKey:@"deviceid"] unsignedIntValue];
-        self.accountJid = accountJid;
         
         NSData* idKeyPub = [row objectForKey:@"identityPublicKey"];
         NSData* idKeyPrivate = [row objectForKey:@"identityPrivateKey"];
@@ -431,11 +431,11 @@
 -(BOOL) saveIdentity:(SignalAddress* _Nonnull) address identityKey:(NSData* _Nullable) identityKey;
 {
     return [self.sqliteDatabase boolWriteTransaction:^{
-        NSData* dbIdentity= (NSData *)[self.sqliteDatabase executeScalar:@"SELECT IDENTITY FROM signalContactIdentity WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountId, [NSNumber numberWithInteger:address.deviceId], address.name]];
+        NSData* dbIdentity= (NSData *)[self.sqliteDatabase executeScalar:@"SELECT IDENTITY FROM signalContactIdentity WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountId, @(address.deviceId), address.name]];
         if(dbIdentity)
             return YES;
-        // if at least one fingerprint isn't TOFU new fingerprints shouldn't be trusted
-        // if all fingerprints are TOFU -> trust new ones with TOFU as well
+        // if at least one fingerprint isn't TOFU new fingerprints shouldn't be trusted (hasExplicitOmemoTrustActivated = YES)
+        // if all fingerprints are TOFU -> trust new ones with TOFU as well (hasExplicitOmemoTrustActivated = YES)
         return [self.sqliteDatabase executeNonQuery:@"INSERT INTO signalContactIdentity \
             (account_id, contactName, contactDeviceId, identity, lastReceivedMsg, trustLevel) \
             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, \
@@ -449,7 +449,7 @@
                     AND contactName=? \
                     AND trustLevel!=1 \
                 ) \
-            );" andArguments:@[self.accountId, address.name, [NSNumber numberWithInteger:address.deviceId], identityKey, self.accountId, address.name]];
+            );" andArguments:@[self.accountId, address.name, @(address.deviceId), identityKey, self.accountId, address.name]];
     }];
 }
 
@@ -465,13 +465,22 @@
  */
 -(BOOL) isTrustedIdentity:(SignalAddress*) address identityKey:(NSData*) identityKey;
 {
-    //this method gets called by the C implementation of libsignal when *sending* messages (apparently not when receiving?).
+    //this method gets called by the C implementation of libsignal when sending messages and receiving a prekey message
     //this means, libsignal doesn't send messages to devices we return NO for, but happily receives and decrypts messages
-    //from these devices.
+    //from devices already in the signalContactIdentity table, even if they are untrusted now.
     //we already fixed this behavior by explicitly checking the deviceids for sending/receiving in MLOMEMO,
     //but still call acceptedTrustLevel: here, too, for good measures
-    int trustLevel = [self getTrustLevel:address identityKey:identityKey].intValue;
-    return [[self class] acceptedTrustLevel:trustLevel withTofu:YES andOutgoing:YES];
+    NSData* storedIdentity = [self getIdentityForAddress:address];
+    if(storedIdentity != nil && ![storedIdentity isEqual:identityKey])
+        return NO;     //never trust an unknown identityKey if we already know this deviceid (new devices will differ in both)
+    
+    //make sure this identity gets added to our database if it is unknown, even if we don't trust it
+    //this is needed to make sure we are able to show all devices (and establish sessions) even when pep is broken / the device is not advertised
+    //(libsignal will only call saveIdentity if we return YES in isTrustedIdentity, but that might not happen below in explicit trust mode)
+    if(storedIdentity == nil && identityKey != nil)
+        [self saveIdentity:address identityKey:identityKey];
+    
+    return [[self class] acceptedTrustLevel:[self getTrustLevel:address identityKey:identityKey].intValue withTofu:![self isExplicitlyTrusted:address.name]];
 }
 
 -(NSData*) getIdentityForAddress:(SignalAddress*) address
@@ -504,7 +513,7 @@
 -(void) removeDeviceDeletedMark:(SignalAddress*) address
 {
     [self.sqliteDatabase voidWriteTransaction:^{
-        [self.sqliteDatabase executeNonQuery:@"UPDATE signalContactIdentity SET removedFromDeviceList=NULL WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountId, [NSNumber numberWithInteger:address.deviceId], address.name]];
+        [self.sqliteDatabase executeNonQuery:@"UPDATE signalContactIdentity SET removedFromDeviceList=NULL, lastReceivedMsg=CURRENT_TIMESTAMP WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountId, @(address.deviceId), address.name]];
     }];
 }
 
@@ -582,21 +591,44 @@
 -(NSNumber*) getTrustLevel:(SignalAddress*) address identityKey:(NSData*) identityKey
 {
     return [self.sqliteDatabase idReadTransaction:^{
+        DDLogVerbose(@"Getting trust level for: accountId=%@, deviceId=%@, name=%@, identityKey=%@", self.accountId, @(address.deviceId), address.name, identityKey);
+        
+        //check for identity key changes for known deviceids and reject these (legitimate new devices will always differ in both)
+        NSData* storedIdentity = [self getIdentityForAddress:address];
+        if(storedIdentity != nil && ![storedIdentity isEqual:identityKey])
+            return (id)@(MLOmemoNotTrusted);
+        
         return [self.sqliteDatabase executeScalar:(@"SELECT \
                 CASE \
                     WHEN (trustLevel=0) THEN 0 \
                     WHEN (trustLevel=1 AND removedFromDeviceList IS NULL AND (lastReceivedMsg IS NULL OR unixepoch(lastReceivedMsg) >= unixepoch('now', '-90 day'))) THEN 100 \
                     WHEN (trustLevel=1 AND removedFromDeviceList IS NOT NULL) THEN 101 \
                     WHEN (trustLevel=1 AND removedFromDeviceList IS NULL AND (unixepoch(lastReceivedMsg) < unixepoch('now', '-90 day'))) THEN 102 \
-                    WHEN (COUNT(*)=0) THEN 100 \
+                    WHEN (COUNT(*)=0) THEN ? \
                     WHEN (trustLevel=2 AND removedFromDeviceList IS NULL AND (lastReceivedMsg IS NULL OR unixepoch(lastReceivedMsg) >= unixepoch('now', '-90 day'))) THEN 200 \
                     WHEN (trustLevel=2 AND removedFromDeviceList IS NOT NULL) THEN 201 \
                     WHEN (trustLevel=2 AND removedFromDeviceList IS NULL AND (unixepoch(lastReceivedMsg) < unixepoch('now', '-90 day'))) THEN 202 \
                     ELSE 0 \
                 END \
                 FROM signalContactIdentity \
-                WHERE account_id=? AND contactDeviceId=? AND contactName=? AND identity=?; \
-                ") andArguments:@[self.accountId, [NSNumber numberWithInteger:address.deviceId], address.name, identityKey]];
+                WHERE account_id=? AND contactDeviceId=? AND contactName=?; \
+                ") andArguments:@[@([self isExplicitlyTrusted:address.name] ? MLOmemoNotTrusted : MLOmemoToFU), self.accountId, @(address.deviceId), address.name]];
+    }];
+}
+
+-(BOOL) isExplicitlyTrusted:(NSString*) jid
+{
+    return [self.sqliteDatabase boolReadTransaction:^{
+        return [[self.sqliteDatabase executeScalar:@"SELECT CASE \
+                WHEN COUNT(contactDeviceId) == 0 THEN 0 \
+                ELSE 1 \
+            END \
+            FROM signalContactIdentity \
+            WHERE \
+                account_id=? \
+                AND contactName=? \
+                AND trustLevel!=1 \
+        ;" andArguments:@[self.accountId, jid]] boolValue];
     }];
 }
 

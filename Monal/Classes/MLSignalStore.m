@@ -60,6 +60,7 @@
     _dbPath = [[HelperTools getContainerURLForPathComponents:@[@"sworim.sqlite"]] path];
     
     self.accountID = accountID;
+    self.accountJid = accountJid;
     NSArray* data = [self.sqliteDatabase idReadTransaction:^{
         return [self.sqliteDatabase executeReader:@"SELECT identityPrivateKey, deviceid, identityPublicKey FROM signalIdentity WHERE account_id=?;" andArguments:@[accountID]];
     }];
@@ -68,7 +69,6 @@
     if(row)
     {
         self.deviceid = [(NSNumber *)[row objectForKey:@"deviceid"] unsignedIntValue];
-        self.accountJid = accountJid;
         
         NSData* idKeyPub = [row objectForKey:@"identityPublicKey"];
         NSData* idKeyPrivate = [row objectForKey:@"identityPrivateKey"];
@@ -515,7 +515,6 @@
 {
     [self.sqliteDatabase voidWriteTransaction:^{
         [self.sqliteDatabase executeNonQuery:@"UPDATE signalContactIdentity SET trustLevel=? WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[@(trust ? MLOmemoInternalTrusted : MLOmemoInternalNotTrusted), self.accountID, @(address.deviceId), address.name]];
-        [[MLContact createContactFromJid:address.name andAccountID:self.accountID] activateExplicitOmemoTrust];
     }];
 }
 

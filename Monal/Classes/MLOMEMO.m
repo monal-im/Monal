@@ -519,8 +519,9 @@ $$
             [self.monalSignalStore markDeviceAsDeleted:address];
             
             //only warn for deleted devices, if if was a non-tofu one (and trust could be read from db aka the identity was known)
-            //we ignore MLOmemoToFUButRemoved because its obviously already deleted
-            if(!(trust == -1 || trust == MLOmemoToFU || trust == MLOmemoToFUButNoMsgSeenInTime))
+            //we ignore MLOmemoTrustedButRemoved because it was obviously already deleted
+            //we ignore MLOmemoNotTrusted because it is obviously not trusted, so we aren't interested in its deletion either
+            if(trust == MLOmemoTrusted || trust == MLOmemoTrustedButNoMsgSeenInTime)
                 [self postOMEMOMessageForUser:source withMessage:[NSString stringWithFormat:NSLocalizedString(@"OMEMO: Device %@ is now inactive, because it is no longer advertised by your contact", @"OMEMO warning shown inside chat view"), deviceId]];
         }
     }
@@ -614,7 +615,7 @@ $$
         }
         int trust = [self.monalSignalStore getTrustLevel:address identityKey:identity].intValue;
         
-        //remove own old devices (these clients will add thei id back, if they are still active)
+        //remove own old devices (these clients will add their id back, if they are still active)
         //this is what conversations does, too
         if(trust == MLOmemoToFUButNoMsgSeenInTime || trust == MLOmemoTrustedButNoMsgSeenInTime)
         {
@@ -719,7 +720,7 @@ $$instance_handler(handleBundleFetchResult, account.omemo, $$ID(xmpp*, account),
         SignalAddress* address = [[SignalAddress alloc] initWithName:jid deviceId:(uint32_t)rid.unsignedIntValue];
         NSData* oldIdentity = [self.monalSignalStore getIdentityForAddress:address];
 
-        //check that a corresponding buddy exists -> prevent foreign key errors
+        //check if the bundle conforms to the standard
         MLXMLNode* receivedKeys = data[@"current"];
         if(receivedKeys == nil && data.count == 1)
         {
@@ -728,16 +729,37 @@ $$instance_handler(handleBundleFetchResult, account.omemo, $$ID(xmpp*, account),
             receivedKeys = [[data allValues] firstObject];
         }
         else if(receivedKeys == nil && data.count > 1)
+        {
             DDLogWarn(@"More than one bundle item found from %@ rid: %@, ignoring all items!", jid, rid);
+            receivedKeys = nil;
+        }
+        NSArray* bundles = [receivedKeys find:@"{eu.siacs.conversations.axolotl}bundle"];
+        if(bundles == nil || [bundles count] != 1)
+        {
+            DDLogWarn(@"bundle count != 1, ignoring: %@", bundles);
+            receivedKeys = nil;
+        }
+        
+        //check if the identityKey has changed, but the deviceid remained the same --> likely an attack
+        if(receivedKeys)
+        {
+            NSData* newIdentity = [[bundles firstObject] findFirst:@"identityKey#|base64"];
+            if(oldIdentity != nil && ![oldIdentity isEqual:newIdentity])
+            {
+                DDLogWarn(@"Detected identity key change for already known deviceid, possible attack!");
+                [self postOMEMOMessageForUser:jid withMessage:[NSString stringWithFormat:NSLocalizedString(@"OMEMO: Detected new identity key for already known device of %@ having id %@. New identity ignored because this likely is an attack!", @"OMEMO warning shown inside chat view"), jid, rid]];
+                receivedKeys = nil;     //make sure we don't try to import this
+            }
+        }
         
         if(receivedKeys)
         {
             [self processOMEMOKeys:receivedKeys forJid:jid andRid:rid];
             
-            NSData* newIdentity = [self.monalSignalStore getIdentityForAddress:address];
-            if(newIdentity != nil && (oldIdentity == nil || ![oldIdentity isEqual:newIdentity]))
+            NSData* newStoredIdentity = [self.monalSignalStore getIdentityForAddress:address];
+            if(newStoredIdentity != nil && oldIdentity == nil)
             {
-                int trust = [self.monalSignalStore getTrustLevel:address identityKey:newIdentity].intValue;
+                int trust = [self.monalSignalStore getTrustLevel:address identityKey:newStoredIdentity].intValue;
                 
                 //don't show new omemo device status message if it is TofU
                 //(it won't be automatically tofu as soon as at least one device was manually verified,
@@ -755,9 +777,9 @@ $$instance_handler(handleBundleFetchResult, account.omemo, $$ID(xmpp*, account),
             {
                 //only show warning, if we don't already know this deviceid
                 //(e.g. a really new device, not a devicelist removal followed by adding it back)
-                if(newIdentity != nil && ((oldIdentity == nil || ![oldIdentity isEqual:newIdentity]) && [rid unsignedIntValue] != self.monalSignalStore.deviceid))
+                if(newStoredIdentity != nil && ((oldIdentity == nil || ![oldIdentity isEqual:newStoredIdentity]) && [rid unsignedIntValue] != self.monalSignalStore.deviceid))
                 {
-                    NSString* trustLevel = trustLevels2Text[[self.monalSignalStore getTrustLevel:address identityKey:newIdentity]];
+                    NSString* trustLevel = trustLevels2Text[[self.monalSignalStore getTrustLevel:address identityKey:newStoredIdentity]];
                     DDLogWarn(@"Got new %@ deviceid %@ for own account %@", trustLevel, rid, jid);
                     UNMutableNotificationContent* content = [UNMutableNotificationContent new];
                     content.title = NSLocalizedString(@"New omemo device", @"");;
@@ -869,9 +891,9 @@ $$
     SignalSessionBuilder* builder = [[SignalSessionBuilder alloc] initWithAddress:address context:self.signalContext];
     NSMutableArray<NSNumber*>* preKeyIds = [[bundle find:@"prekeys/preKeyPublic@preKeyId|uint"] mutableCopy];
 
-    if(preKeyIds == nil || preKeyIds.count == 0)
+    if(preKeyIds == nil || [preKeyIds count] == 0)
     {
-        DDLogWarn(@"Could not create array of preKeyIds, ignoring %lu preKeyIds: %@", (unsigned long)preKeyIds.count, preKeyIds);
+        DDLogWarn(@"Could not create array of preKeyIds, ignoring %lu preKeyIds: %@", (unsigned long)[preKeyIds count], preKeyIds);
         return;
     }
     
@@ -1120,7 +1142,7 @@ $$
     return trustLevels;
 }
 
--(NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>*) createRecipientDeviceMapFromContactDeviceMap:(NSDictionary<NSString*, NSSet<NSNumber*>*>*) contactDeviceMap withOutgoing:(BOOL) outgoing
+-(NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>*) createRecipientDeviceMapFromContactDeviceMap:(NSDictionary<NSString*, NSSet<NSNumber*>*>*) contactDeviceMap
 {
     //query trust for all given contacts' devices
     NSMutableDictionary<NSString*, NSMutableDictionary<NSNumber*, NSNumber*>*>* contactTrustMap = [NSMutableDictionary new];
@@ -1160,7 +1182,7 @@ $$
         for(NSNumber* device in contactTrustMap[recipient])
         {
             int trustLevel = contactTrustMap[recipient][device].intValue;
-            if(![MLSignalStore acceptedTrustLevel:trustLevel withTofu:YES andOutgoing:outgoing])
+            if(![MLSignalStore acceptedTrustLevel:trustLevel withTofu:![self.monalSignalStore isExplicitlyTrusted:recipient]])
                 continue;
             if(recipientDeviceMap[recipient] == nil)
                 recipientDeviceMap[recipient] = [NSMutableSet new];
@@ -1251,7 +1273,7 @@ $$
     ] andData:nil];
 
     //add encryption for all given contacts' devices that have been accepted
-    NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>* recipientDeviceMap = [self createRecipientDeviceMapFromContactDeviceMap:contactDeviceMap withOutgoing:YES];
+    NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>* recipientDeviceMap = [self createRecipientDeviceMapFromContactDeviceMap:contactDeviceMap];
     for(NSString* recipient in recipientDeviceMap)
     {
         DDLogVerbose(@"Adding encryption for devices of %@: %@", recipient, recipientDeviceMap[recipient]);
@@ -1357,21 +1379,31 @@ $$
     
     BOOL isKeyTransportElement = ![envelope check:@"payload"];
     NSNumber* sid = [envelope findFirst:@"header@sid|uint"];
+    NSData* messageKey = [envelope findFirst:@"header/key<rid=%u>#|base64", self.monalSignalStore.deviceid];
+    BOOL devicePreKey = [[envelope findFirst:@"header/key<rid=%u>@prekey|bool", self.monalSignalStore.deviceid] boolValue];
+    SignalAddress* address = [[SignalAddress alloc] initWithName:senderJid deviceId:(uint32_t)sid.unsignedIntValue];
 
-    //check if we trust this sender before trying to decrypt the content (we need to check our own devices for tofu, too)
+    //check if we trust this sender (e.g. we'd encrypt for this sender, too) before trying to decrypt the content
+    //(we want to decrypt from exactly the same devices we'd encrypt for, even if allowMixedTrustInGroups is NO)
+    //make sure to always let prekey messages through, even in explicit trust mode, because we want to save those identities to our db, too
+    //this is required to allow communication (after trusting such a device) even if pep is broken and doesn't lists that device
+    //but: we obviously don't want to decrypt anything from that device, just extract its identity and save it to our db as untrusted,
+    //so defer the error until after storing the identity below (decryptionAllowedForAddress will take care of this)
     NSMutableDictionary<NSString*, NSSet<NSNumber*>*>* contactDeviceMap = [self getContactDeviceMapForContactJid:(mucJid != nil ? mucJid : senderJid)];
     NSSet<NSNumber*>* myDevices = [self knownDevicesForAddressName:self.account.connectionProperties.identity.jid];
     if(myDevices.count > 1)
         contactDeviceMap[self.account.connectionProperties.identity.jid] = myDevices;
-    NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>* recipientDeviceMap = [self createRecipientDeviceMapFromContactDeviceMap:contactDeviceMap withOutgoing:NO];
-    if(![recipientDeviceMap[senderJid] containsObject:sid])
+    NSMutableDictionary<NSString*, NSMutableSet<NSNumber*>*>* recipientDeviceMap = [self createRecipientDeviceMapFromContactDeviceMap:contactDeviceMap];
+    BOOL senderDeviceUnknown = [self.monalSignalStore getIdentityForAddress:address] == nil;
+    //this will always be NO for an untrusted sender device and also NO for a tofu sender device, if the contact is in explicit trust mode
+    BOOL senderDeviceKnownAndTrusted = [recipientDeviceMap[senderJid] containsObject:sid];
+    //allow decryption if the device is trusted OR unknown and this is a prekey message
+    if(!senderDeviceKnownAndTrusted && !(senderDeviceUnknown && devicePreKey))
     {
-        DDLogWarn(@"Received message from '%@' (possibly in muc: %@) device %@, but not trusted: ignoring!", senderJid, mucJid, sid);
+        DDLogWarn(@"Direct case: Received message from '%@' (possibly in muc: %@) device %@, but not trusted: ignoring!", senderJid, mucJid, sid);
         return !returnErrorString ? nil : [NSString stringWithFormat:NSLocalizedString(@"Could not decrypt because you didn't trust the sender's device %u.", @""), sid.unsignedIntValue];
     }
     
-    SignalAddress* address = [[SignalAddress alloc] initWithName:senderJid deviceId:(uint32_t)sid.unsignedIntValue];
-
     if(!self.signalContext)
     {
         showErrorOnAlpha(self.account, @"Missing signal context in decrypt!");
@@ -1381,9 +1413,6 @@ $$
     //don't try to decrypt our own messages (could be mirrored by MUC etc.)
     if([senderJid isEqualToString:self.account.connectionProperties.identity.jid] && sid.unsignedIntValue == self.monalSignalStore.deviceid)
         return nil;
-
-    NSData* messageKey = [envelope findFirst:@"header/key<rid=%u>#|base64", self.monalSignalStore.deviceid];
-    BOOL devicePreKey = [[envelope findFirst:@"header/key<rid=%u>@prekey|bool", self.monalSignalStore.deviceid] boolValue];
     
     DDLogVerbose(@"Decrypting using:\nrid=%u --> messageKey=%@\nrid=%u --> isPreKey=%@", self.monalSignalStore.deviceid, messageKey, self.monalSignalStore.deviceid, bool2str(devicePreKey));
     
@@ -1414,14 +1443,37 @@ $$
         SignalCiphertext* ciphertext = [[SignalCiphertext alloc] initWithData:decoded type:messagetype];
         NSError* error;
         NSData* decryptedKey = [cipher decryptCiphertext:ciphertext error:&error];
+        
         if(error != nil)
         {
             DDLogError(@"Could not decrypt to obtain key: %@", error);
             //don't report error or try to rebuild session, if this was just a duplicated message
-            if([@"org.whispersystems.SignalProtocol" isEqualToString:error.domain] && error.code == 3)
+            if([@"org.whispersystems.SignalProtocol" isEqualToString:error.domain] && error.code == SignalErrorDuplicateMessage)
             {
                 DDLogDebug(@"Deduplicated %@ message via omemo...", isKeyTransportElement ? @"key transport" : @"normal");
                 return nil;
+            }
+            
+            if([@"org.whispersystems.SignalProtocol" isEqualToString:error.domain] && error.code == SignalErrorUntrustedIdentity)
+            {
+                //this is the deferred case referenced above --> we added the new identity to our database,
+                //but it was added as untrusted (no tofu) --> return error now
+                if(senderDeviceUnknown && devicePreKey)
+                {
+                    DDLogWarn(@"Deferred case: Received message from '%@' (possibly in muc: %@) device %@, but not trusted: ignoring!", senderJid, mucJid, sid);
+                    return !returnErrorString ? nil : [NSString stringWithFormat:NSLocalizedString(@"Could not decrypt because you didn't trust the sender's device %u.", @""), sid.unsignedIntValue];
+                }
+                else
+                {
+                    //don't report a generic signal error if this was a identity key attack
+                    //the error "untrusted identity" can't normally happen, because our recipientDeviceMap above will only contain trusted
+                    //deviceids and otherwise fail early with an error. only exception: a yet unknown device.
+                    //if that unknown device was added as untrusted, the if case directly above this will match
+                    //--> if we still land in this else case, this is an attack via identity key change
+                    DDLogWarn(@"Detected identity key change for already known deviceid, possible attack!");
+                    [self postOMEMOMessageForUser:(mucJid ?: senderJid) withMessage:[NSString stringWithFormat:NSLocalizedString(@"OMEMO: Detected new identity key for already known device of %@ having id %@. New identity ignored because this likely is an attack!", @"OMEMO warning shown inside chat view"), senderJid, sid]];
+                    return nil;
+                }
             }
             [self rebuildSessionWithJid:senderJid forRid:sid];
 #ifdef IS_ALPHA
@@ -1598,7 +1650,7 @@ $$
 -(BOOL) isTrustedIdentity:(SignalAddress*) address identityKey:(NSData*) identityKey
 {
     int trustLevel = [self.monalSignalStore getTrustLevel:address identityKey:identityKey].intValue;
-    return [MLSignalStore acceptedTrustLevel:trustLevel withTofu:YES andOutgoing:NO];
+    return [MLSignalStore acceptedTrustLevel:trustLevel withTofu:![self.monalSignalStore isExplicitlyTrusted:address.name]];
 }
 
 -(NSNumber*) getTrustLevel:(SignalAddress*) address identityKey:(NSData*) identityKey

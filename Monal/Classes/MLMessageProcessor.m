@@ -152,6 +152,11 @@ static NSMutableDictionary* _typingNotifications;
     }
     else if([messageNode check:@"{urn:xmpp:jingle-message:0}*"])
     {
+        if(![messageNode check:@"/@id"])
+        {
+            DDLogWarn(@"Ignoring incoming JMI stanza without proper id value: %@", messageNode);
+            return nil;
+        }
         MLContact* jmiContact = [MLContact createContactFromJid:messageNode.fromUser andAccountNo:account.accountNo];
         if([messageNode.fromUser isEqualToString:account.connectionProperties.identity.jid])
             jmiContact = [MLContact createContactFromJid:messageNode.toUser andAccountNo:account.accountNo];
@@ -243,7 +248,7 @@ static NSMutableDictionary* _typingNotifications;
         XMPPMessage* errorReply = [XMPPMessage new];
         [errorReply.attributes setObject:@"error" forKey:@"type"];
         [errorReply.attributes setObject:messageNode.from forKey:@"to"];                       //this has to be the full jid here
-        [errorReply.attributes setObject:[messageNode findFirst:@"/@id"] forKey:@"id"];        //don't set origin id here
+        [errorReply.attributes setObject:messageNode.id forKey:@"id"];
         [errorReply addChildNode:[[MLXMLNode alloc] initWithElement:@"error" withAttributes:@{@"type": @"cancel"} andChildren:@[
             [[MLXMLNode alloc] initWithElement:@"feature-not-implemented" andNamespace:@"urn:ietf:params:xml:ns:xmpp-stanzas"],
             [[MLXMLNode alloc] initWithElement:@"text" andNamespace:@"urn:ietf:params:xml:ns:xmpp-stanzas" withAttributes:@{} andChildren:@[] andData:@"The receiver does not seem to support MUC-PMs"]
@@ -297,16 +302,14 @@ static NSMutableDictionary* _typingNotifications;
     //check stanza-id @by according to the rules outlined in XEP-0359
     if(!stanzaid)
     {
-        if(![messageNode check:@"/<type=groupchat>"] && [messageNode check:@"{urn:xmpp:sid:0}stanza-id<by=%@>", account.connectionProperties.identity.jid])
+        if(![messageNode check:@"/<type=groupchat>"] && [messageNode check:@"{urn:xmpp:sid:0}stanza-id<by=%@>", account.connectionProperties.identity.jid] && [account.connectionProperties.accountDiscoFeatures containsObject:@"urn:xmpp:sid:0"])
             stanzaid = [messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id<by=%@>@id", account.connectionProperties.identity.jid];
         else if([messageNode check:@"/<type=groupchat>"] && [messageNode check:@"{urn:xmpp:sid:0}stanza-id<by=%@>", messageNode.fromUser] && [[account.mucProcessor getRoomFeaturesForMuc:messageNode.fromUser] containsObject:@"urn:xmpp:sid:0"])
             stanzaid = [messageNode findFirst:@"{urn:xmpp:sid:0}stanza-id<by=%@>@id", messageNode.fromUser];
     }
     
-    //all modern clients using origin-id should use the same id for origin-id AND message id 
-    NSString* messageId = [messageNode findFirst:@"{urn:xmpp:sid:0}origin-id@id"];
-    if(messageId == nil || !messageId.length)
-        messageId = [messageNode findFirst:@"/@id"];
+    //all modern clients should use a random non-colliding id (aka uuid etc.)
+    NSString* messageId = messageNode.id;
     if(messageId == nil || !messageId.length)
     {
         if([messageNode check:@"body#"])
@@ -324,7 +327,7 @@ static NSMutableDictionary* _typingNotifications;
         else
             ;   //continue processing for backscrolling history but don't call mucProcessor.processMessage to not process ancient status/memberlist updates
     }
-    else if([account.mucProcessor processMessage:messageNode])
+    else if([account.mucProcessor processMessage:messageNode withIsFromMucMam:[outerMessageNode check:@"{urn:xmpp:mam:2}result"] && [outerMessageNode.fromUser isEqualToString:messageNode.fromUser]])
     {
         DDLogVerbose(@"Muc processor said we have to stop message processing here...");
         return nil;     //the muc processor said we have stop processing
@@ -434,7 +437,14 @@ static NSMutableDictionary* _typingNotifications;
                 DDLogInfo(@"Ignoring encrypted mam history message without fallback body");
         }
         else
+        {
             decrypted = [account.omemo decryptMessage:messageNode withMucParticipantJid:participantJid];
+            if(decrypted == nil)
+            {
+                DDLogInfo(@"Ignoring OMEMO message indicated as 'throwaway' by MLOMEMO...");
+                return nil;
+            }
+        }
         
         DDLogVerbose(@"Decrypted: %@", decrypted);
     }
@@ -477,13 +487,15 @@ static NSMutableDictionary* _typingNotifications;
     {
         NSString* idToRetract = [messageNode findFirst:@"{urn:xmpp:message-retract:1}retract@id"];
         NSNumber* historyIdToRetract = nil;
-        if(possiblyUnknownContact.isGroup && [[account.mucProcessor getRoomFeaturesForMuc:possiblyUnknownContact.contactJid] containsObject:@"urn:xmpp:message-moderate:1"] && [messageNode findFirst:@"{urn:xmpp:message-retract:1}retract/{urn:xmpp:message-moderate:1}moderated"])
+        if(idToRetract!=nil && possiblyUnknownContact.isGroup && [[account.mucProcessor getRoomFeaturesForMuc:possiblyUnknownContact.contactJid] containsObject:@"urn:xmpp:message-moderate:1"] && [messageNode findFirst:@"{urn:xmpp:message-retract:1}retract/{urn:xmpp:message-moderate:1}moderated"])
         {
+            DDLogInfo(@"Moderated retraction of muc message having stanza id %@ in muc %@", idToRetract, messageNode.fromUser);
             historyIdToRetract = [[DataLayer sharedInstance] getRetractionHistoryIDForModeratedStanzaId:idToRetract from:messageNode.fromUser andAccount:account.accountNo];
         }
-        else
+        else if(idToRetract!=nil)
         {
             //this checks for everything spelled out in the business rules of XEP-0424
+            DDLogInfo(@"Message retraction of message having message id %@ for jid %@", idToRetract, messageNode.fromUser);
             historyIdToRetract = [[DataLayer sharedInstance] getRetractionHistoryIDForMessageId:idToRetract from:messageNode.fromUser participantJid:participantJid occupantId:occupantId andAccount:account.accountNo];
         }
         
@@ -534,11 +546,11 @@ static NSMutableDictionary* _typingNotifications;
                                     encrypted:NO
                         displayMarkerWanted:NO
                                 usingHistoryId:historyIdToUse
-                            checkForDuplicates:[messageNode check:@"{urn:xmpp:sid:0}origin-id"] || (stanzaid != nil)
+                            checkForDuplicates:YES
             ];
             
             if(historyIdToRetract == nil)
-                DDLogError(@"Tried to process retraction tombstone by adding empty message to history at id %@, but a duplicate message with stanzaid=%@ and messageId=%@ and originId=%@ was already there: that should never happen!", historyIdToUse, stanzaid, messageId, [messageNode findFirst:@"{urn:xmpp:sid:0}origin-id"]);
+                DDLogError(@"Tried to process retraction tombstone by adding empty message to history at id %@, but a duplicate message with stanzaid=%@ and messageId=%@ was already there: that should never happen!", historyIdToUse, stanzaid, messageId);
             else
             {
                 //...then retract this message (e.g. mark as retracted)
@@ -651,7 +663,7 @@ static NSMutableDictionary* _typingNotifications;
                                          encrypted:encrypted
                                displayMarkerWanted:[messageNode check:@"{urn:xmpp:chat-markers:0}markable"]
                                     usingHistoryId:historyIdToUse
-                                checkForDuplicates:[messageNode check:@"{urn:xmpp:sid:0}origin-id"] || (stanzaid != nil)
+                                checkForDuplicates:YES
                 ];
             }
             
@@ -728,7 +740,7 @@ static NSMutableDictionary* _typingNotifications;
     else if(!inbound)
     {
         //just try to use the probably reflected message to update the stanzaid of our message in the db
-        //messageId is always a proper origin-id in this case, because inbound == NO and Monal uses origin-ids
+        //messageId is always a proper non-colliding random id in this case, because inbound == NO and Monal uses uuids
         NSNumber* historyId = [[DataLayer sharedInstance] hasMessageForStanzaId:stanzaid orMessageID:messageId withInboundDir:inbound occupantId:occupantId andJid:buddyName onAccount:account.accountNo];
         if(historyId != nil)
         {

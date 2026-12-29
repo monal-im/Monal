@@ -23,12 +23,13 @@
 
 @interface MLSignalStore : NSObject <SignalStore>
 @property (nonatomic, assign) u_int32_t deviceid;
-@property (nonatomic, assign) NSString* _Nonnull accountJid;
+@property (nonatomic, strong) NSString* _Nonnull accountJid;
 @property (nonatomic, strong) SignalIdentityKeyPair* _Nullable identityKeyPair;
 @property (nonatomic, strong) SignalSignedPreKey* _Nullable signedPreKey;
 @property (nonatomic, strong) NSArray<SignalPreKey*>* _Nullable preKeys;
 
-+(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu andOutgoing:(BOOL) outgoing;
++(BOOL) acceptedTrustLevel:(int) trustLevel withTofu:(BOOL) withTofu;
+-(BOOL) isExplicitlyTrusted:(NSString* _Nonnull) jid;
 
 -(MLSignalStore* _Nonnull) initWithAccountId:(NSNumber* _Nonnull) accountId andAccountJid:(NSString* _Nonnull) accountJid;
 -(void) saveValues;

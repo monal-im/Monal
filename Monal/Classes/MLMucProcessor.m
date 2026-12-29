@@ -464,44 +464,51 @@ static NSDictionary* _optionalGroupConfigOptions;
         DDLogWarn(@"Ignoring presence from room we are not joining and not joined to (probably the broken prosody smacks)!");
 }
 
--(BOOL) processMessage:(XMPPMessage*) messageNode
+-(BOOL) processMessage:(XMPPMessage*) messageNode withIsFromMucMam:(BOOL) isFromMucMam
 {
     //only handle these if this is a known muc we are/want to be joined
     let contact = [MLContact createContactFromJid:messageNode.fromUser andAccountNo:_account.accountNo];
     if(contact.isGroup)
     {
         //handle member list updates of offline members (useful for members-only mucs)
+        //but only if this is either a mam response from a full jid coming from the muc's archive OR coming from the bare muc jid
         if([messageNode check:@"{http://jabber.org/protocol/muc#user}x/item"])
-            [self handleMembersListUpdate:[messageNode find:@"{http://jabber.org/protocol/muc#user}x/item@@"] forMuc:messageNode.fromUser];
+        {
+            if(isFromMucMam || messageNode.fromResource == nil)
+                [self handleMembersListUpdate:[messageNode find:@"{http://jabber.org/protocol/muc#user}x/item@@"] forMuc:messageNode.fromUser];
+            else
+                DDLogWarn(@"Ignoring spoofed muc#user element, not calling handleMembersListUpdate!");
+        }
         
         //handle muc status codes
         [self handleStatusCodes:messageNode];
     }
     
-    //handle mediated invites
-    if([messageNode check:@"{http://jabber.org/protocol/muc#user}x/invite"])
-    {
-        //ignore outgoing carbon copies or mam results
-        if(![messageNode.toUser isEqualToString:_account.connectionProperties.identity.jid])
-            return YES;     //stop processing in MLMessageProcessor and ignore this invite
-        
-        NSString* inviterJid = [HelperTools splitJid:[messageNode findFirst:@"{http://jabber.org/protocol/muc#user}x/invite@from"]][@"user"];
-        if(inviterJid == nil)
-        {
-            DDLogError(@"mediated inivite does not include a MUC jid, ignoring invite");
-            return YES;
-        }
-        MLContact* inviteFrom = [MLContact createContactFromJid:inviterJid andAccountNo:_account.accountNo];
-        DDLogInfo(@"Got mediated muc invite from %@ for %@...", inviteFrom, messageNode.fromUser);
-        if(/*![[HelperTools defaultsDB] boolForKey: @"allowNonRosterContacts"] &&*/ !inviteFrom.isSubscribedFrom)
-        {
-            DDLogWarn(@"Ignoring invite from %@, this jid isn't at least marked as susbscribedFrom in our roster...", inviteFrom);
-            return YES;     //don't process this further
-        }
-        DDLogInfo(@"--> joinging %@...", messageNode.fromUser);
-        [self sendDiscoQueryFor:messageNode.fromUser withJoin:YES andBookmarksUpdate:YES];
-        return YES;     //stop processing in MLMessageProcessor
-    }
+    //don't do mediated invites, the inviter can be spoofed
+//     //handle mediated invites
+//     if([messageNode check:@"{http://jabber.org/protocol/muc#user}x/invite"])
+//     {
+//         //ignore outgoing carbon copies or mam results
+//         if(![messageNode.toUser isEqualToString:_account.connectionProperties.identity.jid])
+//             return YES;     //stop processing in MLMessageProcessor and ignore this invite
+//         
+//         NSString* inviterJid = [HelperTools splitJid:[messageNode findFirst:@"{http://jabber.org/protocol/muc#user}x/invite@from"]][@"user"];
+//         if(inviterJid == nil)
+//         {
+//             DDLogError(@"mediated inivite does not include a MUC jid, ignoring invite");
+//             return YES;
+//         }
+//         MLContact* inviteFrom = [MLContact createContactFromJid:inviterJid andAccountID:_account.accountID];
+//         DDLogInfo(@"Got mediated muc invite from %@ for %@...", inviteFrom, messageNode.fromUser);
+//         if(/*![[HelperTools defaultsDB] boolForKey: @"allowNonRosterContacts"] &&*/ !inviteFrom.isSubscribedFrom)
+//         {
+//             DDLogWarn(@"Ignoring invite from %@, this jid isn't at least marked as susbscribedFrom in our roster...", inviteFrom);
+//             return YES;     //don't process this further
+//         }
+//         DDLogInfo(@"--> joining %@...", messageNode.fromUser);
+//         [self sendDiscoQueryFor:messageNode.fromUser withJoin:YES andBookmarksUpdate:YES];
+//         return YES;     //stop processing in MLMessageProcessor
+//     }
         
     //handle direct invites
     if([messageNode check:@"{jabber:x:conference}x@jid"] && [[messageNode findFirst:@"{jabber:x:conference}x@jid"] length] > 0)

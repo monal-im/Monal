@@ -1182,8 +1182,7 @@ $$
         for(NSNumber* device in contactTrustMap[recipient])
         {
             int trustLevel = contactTrustMap[recipient][device].intValue;
-            MLContact* recipientContact = [MLContact createContactFromJid:recipient andAccountID:self.account.accountID];
-            if(![MLSignalStore acceptedTrustLevel:trustLevel withTofu:!recipientContact.hasExplicitOmemoTrustActivated])
+            if(![MLSignalStore acceptedTrustLevel:trustLevel withTofu:![self.monalSignalStore isExplicitlyTrusted:recipient]])
                 continue;
             if(recipientDeviceMap[recipient] == nil)
                 recipientDeviceMap[recipient] = [NSMutableSet new];
@@ -1651,8 +1650,7 @@ $$
 -(BOOL) isTrustedIdentity:(SignalAddress*) address identityKey:(NSData*) identityKey
 {
     int trustLevel = [self.monalSignalStore getTrustLevel:address identityKey:identityKey].intValue;
-    MLContact* contact = [MLContact createContactFromJid:address.name andAccountID:self.account.accountID];
-    return [MLSignalStore acceptedTrustLevel:trustLevel withTofu:!contact.hasExplicitOmemoTrustActivated];
+    return [MLSignalStore acceptedTrustLevel:trustLevel withTofu:![self.monalSignalStore isExplicitlyTrusted:address.name]];
 }
 
 -(NSNumber*) getTrustLevel:(SignalAddress*) address identityKey:(NSData*) identityKey

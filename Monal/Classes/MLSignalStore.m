@@ -59,6 +59,7 @@
     _dbPath = [[HelperTools getContainerURLForPathComponents:@[@"sworim.sqlite"]] path];
     
     self.accountId = accountId;
+    self.accountJid = accountJid;
     NSArray* data = [self.sqliteDatabase idReadTransaction:^{
         return [self.sqliteDatabase executeReader:@"SELECT identityPrivateKey, deviceid, identityPublicKey FROM signalIdentity WHERE account_id=?;" andArguments:@[accountId]];
     }];
@@ -67,7 +68,6 @@
     if(row)
     {
         self.deviceid = [(NSNumber *)[row objectForKey:@"deviceid"] unsignedIntValue];
-        self.accountJid = accountJid;
         
         NSData* idKeyPub = [row objectForKey:@"identityPublicKey"];
         NSData* idKeyPrivate = [row objectForKey:@"identityPrivateKey"];
@@ -431,7 +431,7 @@
 -(BOOL) saveIdentity:(SignalAddress* _Nonnull) address identityKey:(NSData* _Nullable) identityKey;
 {
     return [self.sqliteDatabase boolWriteTransaction:^{
-        NSData* dbIdentity= (NSData *)[self.sqliteDatabase executeScalar:@"SELECT IDENTITY FROM signalContactIdentity WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountId, [NSNumber numberWithInteger:address.deviceId], address.name]];
+        NSData* dbIdentity= (NSData *)[self.sqliteDatabase executeScalar:@"SELECT IDENTITY FROM signalContactIdentity WHERE account_id=? AND contactDeviceId=? AND contactName=?;" andArguments:@[self.accountId, @(address.deviceId), address.name]];
         if(dbIdentity)
             return YES;
         // if at least one fingerprint isn't TOFU new fingerprints shouldn't be trusted (hasExplicitOmemoTrustActivated = YES)
@@ -449,7 +449,7 @@
                     AND contactName=? \
                     AND trustLevel!=1 \
                 ) \
-            );" andArguments:@[self.accountId, address.name, [NSNumber numberWithInteger:address.deviceId], identityKey, self.accountId, address.name]];
+            );" andArguments:@[self.accountId, address.name, @(address.deviceId), identityKey, self.accountId, address.name]];
     }];
 }
 
@@ -480,8 +480,7 @@
     if(storedIdentity == nil && identityKey != nil)
         [self saveIdentity:address identityKey:identityKey];
     
-    MLContact* contact = [MLContact createContactFromJid:address.name andAccountID:self.accountID];
-    return [[self class] acceptedTrustLevel:[self getTrustLevel:address identityKey:identityKey].intValue withTofu:!contact.hasExplicitOmemoTrustActivated];
+    return [[self class] acceptedTrustLevel:[self getTrustLevel:address identityKey:identityKey].intValue withTofu:![self isExplicitlyTrusted:address.name]];
 }
 
 -(NSData*) getIdentityForAddress:(SignalAddress*) address
@@ -599,7 +598,6 @@
         if(storedIdentity != nil && ![storedIdentity isEqual:identityKey])
             return (id)@(MLOmemoNotTrusted);
         
-        MLContact* contact = [MLContact createContactFromJid:address.name andAccountID:self.accountID];
         return [self.sqliteDatabase executeScalar:(@"SELECT \
                 CASE \
                     WHEN (trustLevel=0) THEN 0 \
@@ -614,7 +612,23 @@
                 END \
                 FROM signalContactIdentity \
                 WHERE account_id=? AND contactDeviceId=? AND contactName=?; \
-                ") andArguments:@[@(contact.hasExplicitOmemoTrustActivated ? MLOmemoNotTrusted : MLOmemoToFU), self.accountId, @(address.deviceId), address.name]];
+                ") andArguments:@[@([self isExplicitlyTrusted:address.name] ? MLOmemoNotTrusted : MLOmemoToFU), self.accountId, @(address.deviceId), address.name]];
+    }];
+}
+
+-(BOOL) isExplicitlyTrusted:(NSString*) jid
+{
+    return [self.sqliteDatabase boolReadTransaction:^{
+        return [[self.sqliteDatabase executeScalar:@"SELECT CASE \
+                WHEN COUNT(contactDeviceId) == 0 THEN 0 \
+                ELSE 1 \
+            END \
+            FROM signalContactIdentity \
+            WHERE \
+                account_id=? \
+                AND contactName=? \
+                AND trustLevel!=1 \
+        ;" andArguments:@[self.accountId, jid]] boolValue];
     }];
 }
 

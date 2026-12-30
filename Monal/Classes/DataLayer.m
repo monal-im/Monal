@@ -140,10 +140,10 @@ static NSDateFormatter* dbFormatter;
                     chat[@"jid"],
                     @"",
                     @"",
-                    chat[@"type"],
+                    @([chat[@"type"] intValue] != 0),
                     nilWrapper(chat[@"nickname"]),
                     @(chatOptions == nil || [@"omemo" isEqualToString:chatOptions[@"encrypt"]]),
-                    @(chatOptions != nil && ((NSNumber*)chat[@"type"]).intValue == 1 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]]),
+                    @(chatOptions != nil && ((NSNumber*)chat[@"type"]).intValue != 0 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]]),
                     @(chatOptions != nil && chatOptions[@"notifications"] != nil && [@"none" isEqualToString:chatOptions[@"notifications"]]),
                 ]];
             }

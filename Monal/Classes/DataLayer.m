@@ -126,9 +126,10 @@ static NSDateFormatter* dbFormatter;
             if(![SnikketMigration isAccountActiveFor:jid])
                 [monalDB executeNonQuery:@"UPDATE account SET enabled=0 WHERE account_id=?;" andArguments:@[accountID]];
 
+            NSArray<NSString*>* snikketBuddiesFromRosterItems = [snikketDB executeScalarReader:@"SELECT DISTINCT jid FROM roster_items WHERE account = ?;" andArguments:@[jid]];
             NSArray<NSString*>* snikketBuddiesFromChats = [snikketDB executeScalarReader:@"SELECT DISTINCT jid FROM chats WHERE account = ?;" andArguments:@[jid]];
             NSArray<NSString*>* snikketBuddiesFromChatHistory = [snikketDB executeScalarReader:@"SELECT DISTINCT jid FROM chat_history WHERE account = ?;" andArguments:@[jid]];
-            NSSet<NSString*>* snikketBuddies = [NSSet setWithArray:[snikketBuddiesFromChats arrayByAddingObjectsFromArray:snikketBuddiesFromChatHistory]];
+            NSSet<NSString*>* snikketBuddies = [NSSet setWithArray:[[snikketBuddiesFromRosterItems arrayByAddingObjectsFromArray:snikketBuddiesFromChats] arrayByAddingObjectsFromArray:snikketBuddiesFromChatHistory]];
 
             BOOL encryptionEnabledByDefault = ![[[NSUserDefaults standardUserDefaults] stringForKey:@"messageEncryption"] isEqualToString:@"none"];
             [[HelperTools defaultsDB] setBool:encryptionEnabledByDefault forKey:@"OMEMODefaultOn"];

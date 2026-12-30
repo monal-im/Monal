@@ -135,7 +135,7 @@ static NSDateFormatter* dbFormatter;
                 if(error)
                     DDLogWarn(@"Json decoding of chat options returned error for '%@': %@", chat[@"options"], error);
 
-                [monalDB executeNonQuery:@"INSERT INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, buddy_name) DO UPDATE SET subscription='both';" andArguments:@[
+                [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
                     accountID,
                     chat[@"jid"],
                     @"",

@@ -129,28 +129,11 @@ static NSDateFormatter* dbFormatter;
             //migrate buddylist
             for(NSDictionary* chat in [snikketDB executeReader:@"SELECT * FROM chats WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
             {
-                //extract encryption and notification settings
-                BOOL mentionOnly = NO;
-                BOOL muted = NO;
-                BOOL encrypted = YES;
                 NSData* data = [chat[@"options"] dataUsingEncoding:NSUTF8StringEncoding];
                 NSError* error = nil;
                 NSDictionary* chatOptions = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&error] : nil;
                 if(error)
                     DDLogWarn(@"Json decoding of chat options returned error for '%@': %@", chat[@"options"], error);
-                else
-                {
-                    if([@"omemo" isEqualToString:chatOptions[@"encrypt"]])
-                        encrypted = YES;
-                    else
-                        encrypted = NO;
-                    //if this is a muc with mentionOnly setting
-                    if(((NSNumber*)chat[@"type"]).intValue == 1 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]])
-                        mentionOnly = YES;
-                    //if this is for every chat (1:1 and muc)
-                    if(chatOptions[@"notifications"] != nil && [@"none" isEqualToString:chatOptions[@"notifications"]])
-                        muted = YES;
-                }
 
                 [monalDB executeNonQuery:@"INSERT INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, buddy_name) DO UPDATE SET subscription='both';" andArguments:@[
                     accountID,
@@ -159,20 +142,15 @@ static NSDateFormatter* dbFormatter;
                     @"",
                     chat[@"type"],
                     nilWrapper(chat[@"nickname"]),
-                    @(encrypted),
-                    @(mentionOnly),
-                    @(muted),
+                    @(chatOptions == nil || [@"omemo" isEqualToString:chatOptions[@"encrypt"]]),
+                    @(chatOptions != nil && ((NSNumber*)chat[@"type"]).intValue == 1 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]]),
+                    @(chatOptions != nil && chatOptions[@"notifications"] != nil && [@"none" isEqualToString:chatOptions[@"notifications"]]),
                 ]];
             }
 
             //migrate all non-chats buddies into buddylist (possibly muc jids not in our snikket roster)
             for(NSDictionary* chatHistory in [snikketDB executeReader:@"SELECT * FROM chat_history WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
             {
-                //just use default encryption and notification settings (there are non in the snikket db)
-                BOOL mentionOnly = NO;
-                BOOL muted = NO;
-                BOOL encrypted = YES;
-
                 [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
                     accountID,
                     chatHistory[@"jid"],
@@ -180,9 +158,9 @@ static NSDateFormatter* dbFormatter;
                     @"",
                     @0,         //hardcoded to normal 1:1 buddy (will be automatically upgraded to muc once we fetch the bookmarks)
                     nilWrapper(nil),
-                    @(encrypted),
-                    @(mentionOnly),
-                    @(muted),
+                    @YES,
+                    @NO,
+                    @NO,
                 ]];
             }
 

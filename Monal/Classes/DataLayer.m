@@ -146,7 +146,7 @@ static NSDateFormatter* dbFormatter;
                 if(error)
                     DDLogWarn(@"Json decoding of chat options returned error for '%@': %@", chat[@"options"], error);
 
-                [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
+                [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'messageDraft', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
                     accountID,
                     buddyJid,
                     @"",
@@ -155,6 +155,7 @@ static NSDateFormatter* dbFormatter;
                     chat[@"nickname"] ? : @"",
                     @([chatOptions[@"encrypt"] isEqualToString:@"omemo"] || (encryptionEnabledByDefault && ![chatOptions[@"encrypt"] isEqualToString:@"none"])),
                     @([chatOptions[@"notifications"] isEqualToString:@"mention"] && chat[@"type"] != 0),
+                    chat[@"message_draft"] ? : @"",
                     @([chatOptions[@"notifications"] isEqualToString:@"none"]),
                 ]];
             }

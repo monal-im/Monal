@@ -152,7 +152,7 @@ static NSDateFormatter* dbFormatter;
                 // 0 is incoming, 4 is incoming_error. These are the only incoming read states - see MessageState in Snikket.
                 NSNumber* lastReadMessageID = [snikketDB executeScalar:@"SELECT COALESCE(MAX(id), -1) FROM chat_history WHERE account = ? AND jid = ? AND state IN(0, 4);" andArguments:@[jid, buddyJid]];
 
-                [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'messageDraft', 'muted', 'latest_read_message_history_id') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
+                [monalDB executeNonQuery:@"INSERT INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'subscription', 'ask', 'messageDraft', 'muted', 'latest_read_message_history_id') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)" andArguments:@[
                     accountID,
                     buddyJid,
                     rosterItem[@"nickname"] ? : @"",
@@ -161,6 +161,8 @@ static NSDateFormatter* dbFormatter;
                     chat[@"nickname"] ? : @"",
                     @([chatOptions[@"encrypt"] isEqualToString:@"omemo"] || (encryptionEnabledByDefault && ![chatOptions[@"encrypt"] isEqualToString:@"none"])),
                     @([chatOptions[@"notifications"] isEqualToString:@"mention"] && chat[@"type"] != 0),
+                    rosterItem[@"subscription"] ? : @"none",
+                    [rosterItem[@"ask"] boolValue] ? @"subscribe" : @"",
                     chat[@"message_draft"] ? : @"",
                     @([chatOptions[@"notifications"] isEqualToString:@"none"]),
                     lastReadMessageID,

@@ -130,6 +130,9 @@ static NSDateFormatter* dbFormatter;
             NSArray<NSString*>* snikketBuddiesFromChatHistory = [snikketDB executeScalarReader:@"SELECT DISTINCT jid FROM chat_history WHERE account = ?;" andArguments:@[jid]];
             NSSet<NSString*>* snikketBuddies = [NSSet setWithArray:[snikketBuddiesFromChats arrayByAddingObjectsFromArray:snikketBuddiesFromChatHistory]];
 
+            BOOL encryptionEnabledByDefault = ![[[NSUserDefaults standardUserDefaults] stringForKey:@"messageEncryption"] isEqualToString:@"none"];
+            [[HelperTools defaultsDB] setBool:encryptionEnabledByDefault forKey:@"OMEMODefaultOn"];
+
             //migrate buddylist
             for(NSString* buddyJid in snikketBuddies)
             {
@@ -150,7 +153,7 @@ static NSDateFormatter* dbFormatter;
                     @"",
                     @([chat[@"type"] intValue] != 0),
                     chat[@"nickname"] ? : @"",
-                    @(chatOptions == nil || [@"omemo" isEqualToString:chatOptions[@"encrypt"]]),
+                    @([chatOptions[@"encrypt"] isEqualToString:@"omemo"] || (encryptionEnabledByDefault && ![chatOptions[@"encrypt"] isEqualToString:@"none"])),
                     @([chatOptions[@"notifications"] isEqualToString:@"mention"] && chat[@"type"] != 0),
                     @([chatOptions[@"notifications"] isEqualToString:@"none"]),
                 ]];

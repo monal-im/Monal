@@ -155,8 +155,8 @@ static NSDateFormatter* dbFormatter;
                 [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'messageDraft', 'muted', 'latest_read_message_history_id') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
                     accountID,
                     buddyJid,
-                    @"",
-                    @"",
+                    rosterItem[@"nickname"] ? : @"",
+                    rosterItem[@"name"] ? : @"",
                     @([chat[@"type"] intValue] != 0),
                     chat[@"nickname"] ? : @"",
                     @([chatOptions[@"encrypt"] isEqualToString:@"omemo"] || (encryptionEnabledByDefault && ![chatOptions[@"encrypt"] isEqualToString:@"none"])),

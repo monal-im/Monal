@@ -137,20 +137,20 @@ static NSDateFormatter* dbFormatter;
                 if(data != nil)
                 {
                     NSError* error = nil;
-                    NSDictionary* json = [NSJSONSerialization JSONObjectWithData:data options:0 error:&error];
+                    NSDictionary* chatOptions = [NSJSONSerialization JSONObjectWithData:data options:0 error:&error];
                     if(error)
                         DDLogWarn(@"Json decoding of chat options returned error for '%@': %@", row[@"options"], error);
                     else
                     {
-                        if([@"omemo" isEqualToString:json[@"encrypt"]])
+                        if([@"omemo" isEqualToString:chatOptions[@"encrypt"]])
                             encrypted = YES;
                         else
                             encrypted = NO;
                         //if this is a muc with mentionOnly setting
-                        if(((NSNumber*)row[@"type"]).intValue == 1 && json[@"notifications"] != nil && [@"mention" isEqualToString:json[@"notifications"]])
+                        if(((NSNumber*)row[@"type"]).intValue == 1 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]])
                             mentionOnly = YES;
                         //if this is for every chat (1:1 and muc)
-                        if(json[@"notifications"] != nil && [@"none" isEqualToString:json[@"notifications"]])
+                        if(chatOptions[@"notifications"] != nil && [@"none" isEqualToString:chatOptions[@"notifications"]])
                             muted = YES;
                     }
                 }

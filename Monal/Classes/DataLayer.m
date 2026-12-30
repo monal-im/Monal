@@ -134,25 +134,22 @@ static NSDateFormatter* dbFormatter;
                 BOOL muted = NO;
                 BOOL encrypted = YES;
                 NSData* data = [chat[@"options"] dataUsingEncoding:NSUTF8StringEncoding];
-                if(data != nil)
+                NSError* error = nil;
+                NSDictionary* chatOptions = [NSJSONSerialization JSONObjectWithData:data options:0 error:&error];
+                if(error)
+                    DDLogWarn(@"Json decoding of chat options returned error for '%@': %@", chat[@"options"], error);
+                else
                 {
-                    NSError* error = nil;
-                    NSDictionary* chatOptions = [NSJSONSerialization JSONObjectWithData:data options:0 error:&error];
-                    if(error)
-                        DDLogWarn(@"Json decoding of chat options returned error for '%@': %@", chat[@"options"], error);
+                    if([@"omemo" isEqualToString:chatOptions[@"encrypt"]])
+                        encrypted = YES;
                     else
-                    {
-                        if([@"omemo" isEqualToString:chatOptions[@"encrypt"]])
-                            encrypted = YES;
-                        else
-                            encrypted = NO;
-                        //if this is a muc with mentionOnly setting
-                        if(((NSNumber*)chat[@"type"]).intValue == 1 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]])
-                            mentionOnly = YES;
-                        //if this is for every chat (1:1 and muc)
-                        if(chatOptions[@"notifications"] != nil && [@"none" isEqualToString:chatOptions[@"notifications"]])
-                            muted = YES;
-                    }
+                        encrypted = NO;
+                    //if this is a muc with mentionOnly setting
+                    if(((NSNumber*)chat[@"type"]).intValue == 1 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]])
+                        mentionOnly = YES;
+                    //if this is for every chat (1:1 and muc)
+                    if(chatOptions[@"notifications"] != nil && [@"none" isEqualToString:chatOptions[@"notifications"]])
+                        muted = YES;
                 }
 
                 [monalDB executeNonQuery:@"INSERT INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, buddy_name) DO UPDATE SET subscription='both';" andArguments:@[

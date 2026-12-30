@@ -126,9 +126,17 @@ static NSDateFormatter* dbFormatter;
             if(![SnikketMigration isAccountActiveFor:jid])
                 [monalDB executeNonQuery:@"UPDATE account SET enabled=0 WHERE account_id=?;" andArguments:@[accountID]];
 
+            NSArray<NSString*>* snikketBuddiesFromChats = [snikketDB executeScalarReader:@"SELECT DISTINCT jid FROM chats WHERE account = ?;" andArguments:@[jid]];
+            NSArray<NSString*>* snikketBuddiesFromChatHistory = [snikketDB executeScalarReader:@"SELECT DISTINCT jid FROM chat_history WHERE account = ?;" andArguments:@[jid]];
+            NSSet<NSString*>* snikketBuddies = [NSSet setWithArray:[snikketBuddiesFromChats arrayByAddingObjectsFromArray:snikketBuddiesFromChatHistory]];
+
             //migrate buddylist
-            for(NSDictionary* chat in [snikketDB executeReader:@"SELECT * FROM chats WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
+            for(NSString* buddyJid in snikketBuddies)
             {
+                NSArray<NSDictionary*>* chats = [snikketDB executeReader:@"SELECT * FROM chats WHERE account = ? AND jid = ?;" andArguments:@[jid, buddyJid]];
+
+                NSDictionary* chat = [chats count] == 1 ? chats[0] : nil;
+
                 NSData* data = [chat[@"options"] dataUsingEncoding:NSUTF8StringEncoding];
                 NSError* error = nil;
                 NSDictionary* chatOptions = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&error] : nil;
@@ -137,7 +145,7 @@ static NSDateFormatter* dbFormatter;
 
                 [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
                     accountID,
-                    chat[@"jid"],
+                    buddyJid,
                     @"",
                     @"",
                     @([chat[@"type"] intValue] != 0),
@@ -145,22 +153,6 @@ static NSDateFormatter* dbFormatter;
                     @(chatOptions == nil || [@"omemo" isEqualToString:chatOptions[@"encrypt"]]),
                     @(chatOptions != nil && ((NSNumber*)chat[@"type"]).intValue != 0 && chatOptions[@"notifications"] != nil && [@"mention" isEqualToString:chatOptions[@"notifications"]]),
                     @(chatOptions != nil && chatOptions[@"notifications"] != nil && [@"none" isEqualToString:chatOptions[@"notifications"]]),
-                ]];
-            }
-
-            //migrate all non-chats buddies into buddylist (possibly muc jids not in our snikket roster)
-            for(NSDictionary* chatHistory in [snikketDB executeReader:@"SELECT * FROM chat_history WHERE account = ? ORDER BY timestamp ASC;" andArguments:@[jid]])
-            {
-                [monalDB executeNonQuery:@"INSERT OR IGNORE INTO buddylist ('account_id', 'buddy_name', 'full_name', 'nick_name', 'muc', 'muc_nick', 'encrypt', 'mentionOnly', 'muted') VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);" andArguments:@[
-                    accountID,
-                    chatHistory[@"jid"],
-                    @"",
-                    @"",
-                    @0,         //hardcoded to normal 1:1 buddy (will be automatically upgraded to muc once we fetch the bookmarks)
-                    nilWrapper(nil),
-                    @YES,
-                    @NO,
-                    @NO,
                 ]];
             }
 

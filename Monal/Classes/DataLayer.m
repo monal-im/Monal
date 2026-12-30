@@ -137,8 +137,10 @@ static NSDateFormatter* dbFormatter;
             //migrate buddylist
             for(NSString* buddyJid in snikketBuddies)
             {
+                NSArray<NSDictionary*>* rosterItems = [snikketDB executeReader:@"SELECT * FROM roster_items WHERE account = ? AND jid = ?;" andArguments:@[jid, buddyJid]];
                 NSArray<NSDictionary*>* chats = [snikketDB executeReader:@"SELECT * FROM chats WHERE account = ? AND jid = ?;" andArguments:@[jid, buddyJid]];
 
+                NSDictionary* rosterItem = [rosterItems count] == 1 ? rosterItems[0] : nil;
                 NSDictionary* chat = [chats count] == 1 ? chats[0] : nil;
 
                 NSData* data = [chat[@"options"] dataUsingEncoding:NSUTF8StringEncoding];

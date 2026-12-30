@@ -135,7 +135,7 @@ static NSDateFormatter* dbFormatter;
                 BOOL encrypted = YES;
                 NSData* data = [chat[@"options"] dataUsingEncoding:NSUTF8StringEncoding];
                 NSError* error = nil;
-                NSDictionary* chatOptions = [NSJSONSerialization JSONObjectWithData:data options:0 error:&error];
+                NSDictionary* chatOptions = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&error] : nil;
                 if(error)
                     DDLogWarn(@"Json decoding of chat options returned error for '%@': %@", chat[@"options"], error);
                 else

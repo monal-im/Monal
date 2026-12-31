@@ -213,10 +213,7 @@ static NSDateFormatter* dbFormatter;
 
                 var messageType = kMessageTypeText;
                 if(((NSNumber*)row[@"item_type"]).intValue == 1)
-                {
                     messageType = kMessageTypeFiletransfer;
-                    //TODO: copy downloaded files to our cache
-                }
                 else
                 {
                     NSString* messageText = row[@"data"];
@@ -265,11 +262,25 @@ static NSDateFormatter* dbFormatter;
                     if(error)
                         DDLogWarn(@"Json decoding of chat_history appendix returned error for '%@': %@", row[@"appendix"], error);
                     else if(appendix[@"mimetype"] != nil && appendix[@"size"] != nil)
+                    {
+                        NSString* snikketPath = [SnikketMigration pathForAttachmentWithId:[row[@"id"] stringValue]];
+
+                        if([[NSFileManager defaultManager] fileExistsAtPath:snikketPath] && [appendix[@"state"] intValue] == 1) // 1 means "file is downloaded", see ChatAttachmentAppendix.State in Snikket
+                        {
+                            NSString* monalPath = [MLFiletransfer calculateCacheFilePathForNewUrl:row[@"data"] andMimeType:appendix[@"mimetype"]];
+                            [[NSFileManager defaultManager] moveItemAtPath:snikketPath toPath:monalPath error:&error];
+                            if(error)
+                                DDLogWarn(@"Error moving snikket file with ID %@ from %@ to %@: %@", row[@"id"], snikketPath, monalPath, error);
+                            else
+                                [HelperTools configureFileProtectionFor:monalPath];
+                        }
+
                         [monalDB executeNonQuery:@"UPDATE filetransfer_info SET mime_type=?, size=? WHERE message_history_id=?;" andArguments:@[
                             appendix[@"mimetype"],
                             appendix[@"size"],
                             historyId,
                         ]];
+                    }
                 }
             }
 

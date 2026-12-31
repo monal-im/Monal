@@ -29,6 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 +(BOOL) isFileForHistoryIdInTransfer:(NSNumber*) historyId;
 +(NSString*) getMimeTypeOfOriginalFile:(NSString*) file;
 
+#ifdef SNIKKET_MIGRATION
++(NSString*) calculateCacheFilePathForNewUrl:(NSString*) url andMimeType:(NSString*) mimeType;
+#endif
+
 @end
 
 NS_ASSUME_NONNULL_END

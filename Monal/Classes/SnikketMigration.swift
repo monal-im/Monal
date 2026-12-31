@@ -74,5 +74,22 @@ public class SnikketMigration: NSObject {
         return containerURL.appendingPathComponent("snikket_main.db");
     }
 
+    @objc
+    static func pathForAttachment(id: String) -> String? {
+        guard let diskCacheUrl = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false).appendingPathComponent("download", isDirectory: true) else {
+            return nil
+        }
+
+        let linkUrl = diskCacheUrl.appendingPathComponent(id, isDirectory: true).appendingPathComponent(id);
+
+        guard let filePath = try? FileManager.default.destinationOfSymbolicLink(atPath: linkUrl.path) else {
+            return nil
+        }
+
+        let filename = URL(fileURLWithPath: filePath).lastPathComponent
+        let realPathToFile = diskCacheUrl.appendingPathComponent(id, isDirectory: true).appendingPathComponent(filename)
+        return realPathToFile.path(percentEncoded: false)
+    }
+
 }
 #endif

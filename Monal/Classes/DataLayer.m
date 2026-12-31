@@ -261,7 +261,7 @@ static NSDateFormatter* dbFormatter;
                     //appendix example: {"size":91888,"mimetype":"image\/jpeg","state":2,"name":"IMG_0023.jpg"}
                     NSData* data = [row[@"appendix"] dataUsingEncoding:NSUTF8StringEncoding];
                     NSError* error = nil;
-                    NSDictionary* appendix = [NSJSONSerialization JSONObjectWithData:data options:0 error:&error];
+                    NSDictionary* appendix = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&error] : nil;
                     if(error)
                         DDLogWarn(@"Json decoding of chat_history appendix returned error for '%@': %@", row[@"appendix"], error);
                     else if(appendix[@"mimetype"] != nil && appendix[@"size"] != nil)

@@ -244,10 +244,13 @@ static NSDateFormatter* dbFormatter;
                     else if(appendix[@"mimetype"] != nil && appendix[@"size"] != nil)
                     {
                         NSString* snikketPath = [SnikketMigration pathForAttachmentWithId:[row[@"id"] stringValue]];
+                        NSString* mimetype = appendix[@"mimetype"];
 
                         if([[NSFileManager defaultManager] fileExistsAtPath:snikketPath] && [appendix[@"state"] intValue] == 1) // 1 means "file is downloaded", see ChatAttachmentAppendix.State in Snikket
                         {
-                            NSString* monalPath = [MLFiletransfer calculateCacheFilePathForNewUrl:row[@"data"] andMimeType:appendix[@"mimetype"]];
+                            if([mimetype isEqualToString:@"application/octet-stream"])
+                                mimetype = [MLFiletransfer getMimeTypeOfOriginalFile:snikketPath];
+                            NSString* monalPath = [MLFiletransfer calculateCacheFilePathForNewUrl:row[@"data"] andMimeType:mimetype];
                             [[NSFileManager defaultManager] moveItemAtPath:snikketPath toPath:monalPath error:&error];
                             if(error)
                                 DDLogWarn(@"Error moving snikket file with ID %@ from %@ to %@: %@", row[@"id"], snikketPath, monalPath, error);
@@ -256,7 +259,7 @@ static NSDateFormatter* dbFormatter;
                         }
 
                         [monalDB executeNonQuery:@"UPDATE filetransfer_info SET mime_type=?, size=? WHERE message_history_id=?;" andArguments:@[
-                            appendix[@"mimetype"],
+                            mimetype,
                             appendix[@"size"],
                             historyId,
                         ]];

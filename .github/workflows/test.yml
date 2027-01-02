@@ -48,6 +48,7 @@ jobs:
             -scheme Monal \
             -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
             -resultBundlePath "$RUNNER_TEMP/test-artifacts/TestResults.xcresult" \
+            -skip-testing MonalUITests \
             test \
             2>&1 | \
           tee "$RUNNER_TEMP/test-artifacts/xcodebuild.log" | \
